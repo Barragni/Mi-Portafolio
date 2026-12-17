@@ -16,7 +16,6 @@
 
     <form v-else @submit.prevent="saveProfile">
 
-      <!-- INFORMACIÓN PERSONAL -->
       <section class="profile-section">
         <div class="section-heading">
           <span class="section-number">01</span>
@@ -35,7 +34,7 @@
           <label>Titular profesional</label>
           <input
             v-model="form.headline"
-            placeholder="Ej. Diseñador digital y desarrollador web"
+            placeholder="Ej. Ingeniero Multimedia | Desarrollador de Software"
           />
         </div>
 
@@ -44,13 +43,13 @@
           <textarea
             v-model="form.biography"
             rows="6"
-            placeholder="Cuéntales a los visitantes quién eres, qué haces y qué te interesa..."
+            placeholder="Cuéntales a los visitantes quién eres..."
           ></textarea>
         </div>
 
         <div class="field">
           <label>Ubicación</label>
-          <input v-model="form.location" placeholder="Ej. Bogotá, Colombia"/>
+          <input v-model="form.location" placeholder="Bogotá, Colombia"/>
         </div>
 
         <div class="field">
@@ -59,7 +58,6 @@
         </div>
       </section>
 
-      <!-- FOTOGRAFÍA -->
       <section class="profile-section">
         <div class="section-heading">
           <span class="section-number">02</span>
@@ -104,7 +102,6 @@
         </div>
       </section>
 
-      <!-- REDES SOCIALES -->
       <section class="profile-section">
         <div class="section-heading">
           <span class="section-number">03</span>
@@ -135,7 +132,6 @@
         </div>
       </section>
 
-      <!-- HABILIDADES -->
       <section class="profile-section">
         <div class="section-heading">
           <span class="section-number">04</span>
@@ -149,7 +145,7 @@
           <label>Habilidades</label>
           <input
             v-model="skillsInput"
-            placeholder="Vue, JavaScript, Figma, Photoshop..."
+            placeholder="JavaScript, Vue.js, SQL, PostgreSQL..."
           />
           <small>Separa cada habilidad con una coma.</small>
         </div>
@@ -165,7 +161,6 @@
       </div>
 
     </form>
-
   </main>
 </template>
 
@@ -199,6 +194,11 @@ const form = reactive({
   skills: []
 })
 
+// Convierte valores vacíos o nulos en texto seguro.
+function clean(value) {
+  return String(value ?? '').trim()
+}
+
 async function loadProfile() {
   const { data: { user }, error: authError } =
     await supabase.auth.getUser()
@@ -222,8 +222,15 @@ async function loadProfile() {
   }
 
   if (data) {
-    Object.assign(form, data)
-    skillsInput.value = (data.skills || []).join(', ')
+    Object.keys(form).forEach(key => {
+      if (key === 'skills') {
+        form.skills = Array.isArray(data.skills) ? data.skills : []
+      } else {
+        form[key] = data[key] ?? ''
+      }
+    })
+
+    skillsInput.value = form.skills.join(', ')
   }
 
   loading.value = false
@@ -247,6 +254,8 @@ function selectPhoto(event) {
   preview.value = URL.createObjectURL(file)
   removeCurrentPhoto.value = false
   error.value = ''
+  success.value = ''
+
   event.target.value = ''
 }
 
@@ -285,7 +294,7 @@ async function saveProfile() {
   try {
     let imageUrl = removeCurrentPhoto.value
       ? null
-      : form.profile_image_url
+      : clean(form.profile_image_url) || null
 
     if (photoFile.value) {
       const extension = photoFile.value.name.split('.').pop().toLowerCase()
@@ -308,17 +317,20 @@ async function saveProfile() {
 
     const profileData = {
       id: true,
-      name: form.name.trim() || null,
-      headline: form.headline.trim() || null,
-      biography: form.biography.trim() || null,
+      name: clean(form.name) || null,
+      headline: clean(form.headline) || null,
+      biography: clean(form.biography) || null,
       profile_image_url: imageUrl,
-      location: form.location.trim() || null,
-      email: form.email.trim() || null,
-      behance_url: form.behance_url.trim() || null,
-      linkedin_url: form.linkedin_url.trim() || null,
-      github_url: form.github_url.trim() || null,
-      instagram_url: form.instagram_url.trim() || null,
-      skills: skillsInput.value.split(',').map(x => x.trim()).filter(Boolean),
+      location: clean(form.location) || null,
+      email: clean(form.email) || null,
+      behance_url: clean(form.behance_url) || null,
+      linkedin_url: clean(form.linkedin_url) || null,
+      github_url: clean(form.github_url) || null,
+      instagram_url: clean(form.instagram_url) || null,
+      skills: clean(skillsInput.value)
+        .split(',')
+        .map(item => item.trim())
+        .filter(Boolean),
       updated_at: new Date().toISOString()
     }
 
@@ -330,27 +342,30 @@ async function saveProfile() {
 
     if (lookupError) throw lookupError
 
-    const { error: saveError } = existing
-      ? await supabase.from('portfolio_profile')
-          .update(profileData).eq('id', true)
-      : await supabase.from('portfolio_profile')
+    const result = existing
+      ? await supabase
+          .from('portfolio_profile')
+          .update(profileData)
+          .eq('id', true)
+      : await supabase
+          .from('portfolio_profile')
           .insert(profileData)
 
-    if (saveError) throw saveError
+    if (result.error) throw result.error
 
-    if (removeCurrentPhoto.value || photoFile.value) {
-      const oldPath = form.profile_image_url
-        ? getStoragePath(form.profile_image_url)
-        : null
+    const oldPath = getStoragePath(form.profile_image_url)
 
-      if (oldPath && oldPath !== uploadedPath) {
-        const { error: cleanupError } = await supabase.storage
-          .from('project-images')
-          .remove([oldPath])
+    if (
+      oldPath &&
+      (removeCurrentPhoto.value || photoFile.value) &&
+      oldPath !== uploadedPath
+    ) {
+      const { error: cleanupError } = await supabase.storage
+        .from('project-images')
+        .remove([oldPath])
 
-        if (cleanupError) {
-          console.error('No se pudo retirar la fotografía anterior:', cleanupError)
-        }
+      if (cleanupError) {
+        console.error('No se pudo retirar la fotografía anterior:', cleanupError)
       }
     }
 
@@ -366,13 +381,16 @@ async function saveProfile() {
     success.value = 'Tu perfil se guardó correctamente.'
 
   } catch (err) {
-    console.error(err)
+    console.error('Error guardando perfil:', err)
 
     if (uploadedPath) {
-      await supabase.storage.from('project-images').remove([uploadedPath])
+      await supabase.storage
+        .from('project-images')
+        .remove([uploadedPath])
     }
 
     error.value = err.message || 'No fue posible guardar tu perfil.'
+
   } finally {
     saving.value = false
   }
