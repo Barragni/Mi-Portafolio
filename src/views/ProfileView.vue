@@ -16,7 +16,6 @@
 
     <form v-else @submit.prevent="saveProfile">
 
-      <!-- INFORMACIÓN PERSONAL -->
       <section class="profile-section">
         <div class="section-heading">
           <span class="section-number">01</span>
@@ -52,7 +51,6 @@
         </div>
       </section>
 
-      <!-- FOTOGRAFÍA -->
       <section class="profile-section">
         <div class="section-heading">
           <span class="section-number">02</span>
@@ -97,18 +95,17 @@
         </div>
       </section>
 
-      <!-- ENLACES PERSONALIZADOS -->
+      <!-- REDES Y PLATAFORMAS -->
       <section class="profile-section">
         <div class="section-heading">
           <span class="section-number">03</span>
           <div>
             <h2>Redes y plataformas</h2>
-            <p>Agrega todos los enlaces que quieras y personaliza sus nombres.</p>
+            <p>Agrega tantos enlaces como quieras.</p>
           </div>
         </div>
 
         <div class="social-list">
-
           <article
             v-for="(link, index) in socialLinks"
             :key="link.id"
@@ -131,10 +128,10 @@
             </div>
 
             <div class="field">
-              <label>Nombre del sitio o plataforma</label>
+              <label>Nombre del sitio</label>
               <input
                 v-model="link.name"
-                placeholder="Ej. Behance, LinkedIn, YouTube..."
+                placeholder="Ej. Behance, YouTube, ArtStation..."
                 maxlength="60"
               />
             </div>
@@ -148,7 +145,6 @@
               />
             </div>
           </article>
-
         </div>
 
         <button
@@ -156,11 +152,12 @@
           class="add-social-button"
           @click="addSocial"
         >
-          <span>＋</span> Agregar otro enlace
+          ＋ Agregar otro enlace
         </button>
 
         <p class="help-text">
-          No hay un límite fijo de enlaces. Puedes agregar, modificar o eliminar los que necesites.
+          Los enlaces incompletos se ignorarán al guardar.
+          Puedes agregar y eliminar plataformas libremente.
         </p>
       </section>
 
@@ -231,8 +228,8 @@ function clean(value) {
 function createSocial(name = '', url = '') {
   return {
     id: crypto.randomUUID(),
-    name,
-    url
+    name: name ?? '',
+    url: url ?? ''
   }
 }
 
@@ -245,9 +242,10 @@ function removeSocial(index) {
 }
 
 async function checkAdmin() {
-  const { data: { user }, error } = await supabase.auth.getUser()
+  const { data: { user }, error: authError } =
+    await supabase.auth.getUser()
 
-  return !error && user && user.id === ADMIN_UID
+  return !authError && user?.id === ADMIN_UID
 }
 
 async function loadProfile() {
@@ -278,20 +276,19 @@ async function loadProfile() {
       ? data.skills.join(', ')
       : ''
 
-    if (Array.isArray(data.social_links) && data.social_links.length) {
-      socialLinks.value = data.social_links.map(link =>
-        createSocial(link.name ?? '', link.url ?? '')
-      )
+    if (Array.isArray(data.social_links)) {
+      socialLinks.value = data.social_links
+        .filter(link => link && typeof link === 'object')
+        .map(link => createSocial(link.name, link.url))
     } else {
-      // Recuperar los enlaces antiguos si todavía no existe la lista nueva.
-      const oldLinks = [
+      const legacyLinks = [
         ['Behance', data.behance_url],
         ['LinkedIn', data.linkedin_url],
         ['GitHub', data.github_url],
         ['Instagram', data.instagram_url]
       ]
 
-      socialLinks.value = oldLinks
+      socialLinks.value = legacyLinks
         .filter(([, url]) => clean(url))
         .map(([name, url]) => createSocial(name, url))
     }
@@ -340,38 +337,34 @@ function getStoragePath(url) {
     : url.slice(index + marker.length).split('?')[0]
 }
 
+function normalizeSocialLinks() {
+  return socialLinks.value
+    .map(link => ({
+      name: clean(link?.name),
+      url: clean(link?.url)
+    }))
+    // Ignorar cualquier fila vacía o incompleta.
+    .filter(link => link.name && link.url)
+}
+
 async function saveProfile() {
   error.value = ''
   success.value = ''
 
-  if (socialLinks.value.some(link => {
-    const hasName = clean(link.name)
-    const hasUrl = clean(link.url)
-    return hasName !== hasUrl
-  })) {
-    error.value = 'Cada enlace debe tener tanto un nombre como una dirección URL.'
-    return
-  }
+  // Solo se validan los enlaces que tienen ambos campos.
+  const validLinks = normalizeSocialLinks()
 
-  const validLinks = socialLinks.value
-    .map(link => ({
-      name: clean(link.name),
-      url: clean(link.url)
-    }))
-    .filter(link => link.name && link.url)
-
-  const invalidLink = validLinks.find(link => {
+  for (const link of validLinks) {
     try {
-      const url = new URL(link.url)
-      return !['http:', 'https:'].includes(url.protocol)
-    } catch {
-      return true
-    }
-  })
+      const parsed = new URL(link.url)
 
-  if (invalidLink) {
-    error.value = `La dirección de "${invalidLink.name}" no es válida. Utiliza una URL que comience con https://`
-    return
+      if (!['http:', 'https:'].includes(parsed.protocol)) {
+        throw new Error()
+      }
+    } catch {
+      error.value = `La dirección de "${link.name}" no es válida. Utiliza una URL completa que comience con https://`
+      return
+    }
   }
 
   if (!await checkAdmin()) {
@@ -406,9 +399,10 @@ async function saveProfile() {
         .getPublicUrl(path).data.publicUrl
     }
 
-    // Mantener compatibilidad con los campos antiguos.
     const findLegacy = name =>
-      validLinks.find(link => link.name.toLowerCase() === name.toLowerCase())?.url || null
+      validLinks.find(
+        link => link.name.toLowerCase() === name.toLowerCase()
+      )?.url || null
 
     const profileData = {
       id: true,
@@ -465,7 +459,7 @@ async function saveProfile() {
         .remove([oldPath])
 
       if (cleanupError) {
-        console.error('No se pudo retirar la fotografía anterior:', cleanupError)
+        console.error('Error retirando fotografía anterior:', cleanupError)
       }
     }
 
@@ -482,7 +476,9 @@ async function saveProfile() {
     console.error('Error guardando perfil:', err)
 
     if (uploadedPath) {
-      await supabase.storage.from('project-images').remove([uploadedPath])
+      await supabase.storage
+        .from('project-images')
+        .remove([uploadedPath])
     }
 
     error.value = err.message || 'No fue posible guardar tu perfil.'
@@ -715,10 +711,6 @@ onUnmounted(() => {
 
 .add-social-button:hover {
   background: #29484d;
-}
-
-.add-social-button span {
-  font-size: 17px;
 }
 
 .help-text {
