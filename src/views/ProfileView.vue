@@ -16,6 +16,7 @@
 
     <form v-else @submit.prevent="saveProfile">
 
+      <!-- INFORMACIÓN PERSONAL -->
       <section class="profile-section">
         <div class="section-heading">
           <span class="section-number">01</span>
@@ -32,19 +33,12 @@
 
         <div class="field">
           <label>Titular profesional</label>
-          <input
-            v-model="form.headline"
-            placeholder="Ej. Ingeniero Multimedia | Desarrollador de Software"
-          />
+          <input v-model="form.headline" placeholder="Ingeniero Multimedia | Desarrollador de Software"/>
         </div>
 
         <div class="field">
           <label>Biografía</label>
-          <textarea
-            v-model="form.biography"
-            rows="6"
-            placeholder="Cuéntales a los visitantes quién eres..."
-          ></textarea>
+          <textarea v-model="form.biography" rows="6" placeholder="Cuéntales a los visitantes quién eres..."></textarea>
         </div>
 
         <div class="field">
@@ -58,6 +52,7 @@
         </div>
       </section>
 
+      <!-- FOTOGRAFÍA -->
       <section class="profile-section">
         <div class="section-heading">
           <span class="section-number">02</span>
@@ -71,8 +66,8 @@
           <img
             v-if="preview || form.profile_image_url"
             :src="preview || form.profile_image_url"
-            alt="Fotografía de perfil"
             class="profile-photo"
+            alt="Fotografía de perfil"
           />
 
           <div v-else class="photo-placeholder">J.</div>
@@ -102,36 +97,74 @@
         </div>
       </section>
 
+      <!-- ENLACES PERSONALIZADOS -->
       <section class="profile-section">
         <div class="section-heading">
           <span class="section-number">03</span>
           <div>
             <h2>Redes y plataformas</h2>
-            <p>Enlaces para que las personas encuentren tu trabajo.</p>
+            <p>Agrega todos los enlaces que quieras y personaliza sus nombres.</p>
           </div>
         </div>
 
-        <div class="field">
-          <label>Behance</label>
-          <input v-model="form.behance_url" type="url" placeholder="https://www.behance.net/..."/>
+        <div class="social-list">
+
+          <article
+            v-for="(link, index) in socialLinks"
+            :key="link.id"
+            class="social-item"
+          >
+            <div class="social-item-heading">
+              <span class="social-number">
+                {{ String(index + 1).padStart(2, '0') }}
+              </span>
+
+              <strong>Enlace {{ index + 1 }}</strong>
+
+              <button
+                type="button"
+                class="remove-social"
+                @click="removeSocial(index)"
+              >
+                Eliminar ×
+              </button>
+            </div>
+
+            <div class="field">
+              <label>Nombre del sitio o plataforma</label>
+              <input
+                v-model="link.name"
+                placeholder="Ej. Behance, LinkedIn, YouTube..."
+                maxlength="60"
+              />
+            </div>
+
+            <div class="field">
+              <label>Dirección URL</label>
+              <input
+                v-model="link.url"
+                type="url"
+                placeholder="https://..."
+              />
+            </div>
+          </article>
+
         </div>
 
-        <div class="field">
-          <label>LinkedIn</label>
-          <input v-model="form.linkedin_url" type="url" placeholder="https://www.linkedin.com/in/..."/>
-        </div>
+        <button
+          type="button"
+          class="add-social-button"
+          @click="addSocial"
+        >
+          <span>＋</span> Agregar otro enlace
+        </button>
 
-        <div class="field">
-          <label>GitHub</label>
-          <input v-model="form.github_url" type="url" placeholder="https://github.com/..."/>
-        </div>
-
-        <div class="field">
-          <label>Instagram</label>
-          <input v-model="form.instagram_url" type="url" placeholder="https://www.instagram.com/..."/>
-        </div>
+        <p class="help-text">
+          No hay un límite fijo de enlaces. Puedes agregar, modificar o eliminar los que necesites.
+        </p>
       </section>
 
+      <!-- HABILIDADES -->
       <section class="profile-section">
         <div class="section-heading">
           <span class="section-number">04</span>
@@ -176,6 +209,8 @@ const error = ref('')
 const success = ref('')
 
 const skillsInput = ref('')
+const socialLinks = ref([])
+
 const photoFile = ref(null)
 const preview = ref('')
 const removeCurrentPhoto = ref(false)
@@ -186,24 +221,37 @@ const form = reactive({
   biography: '',
   profile_image_url: '',
   location: '',
-  email: '',
-  behance_url: '',
-  linkedin_url: '',
-  github_url: '',
-  instagram_url: '',
-  skills: []
+  email: ''
 })
 
-// Convierte valores vacíos o nulos en texto seguro.
 function clean(value) {
   return String(value ?? '').trim()
 }
 
-async function loadProfile() {
-  const { data: { user }, error: authError } =
-    await supabase.auth.getUser()
+function createSocial(name = '', url = '') {
+  return {
+    id: crypto.randomUUID(),
+    name,
+    url
+  }
+}
 
-  if (authError || !user || user.id !== ADMIN_UID) {
+function addSocial() {
+  socialLinks.value.push(createSocial())
+}
+
+function removeSocial(index) {
+  socialLinks.value.splice(index, 1)
+}
+
+async function checkAdmin() {
+  const { data: { user }, error } = await supabase.auth.getUser()
+
+  return !error && user && user.id === ADMIN_UID
+}
+
+async function loadProfile() {
+  if (!await checkAdmin()) {
     error.value = 'No tienes autorización para acceder.'
     loading.value = false
     return
@@ -223,14 +271,30 @@ async function loadProfile() {
 
   if (data) {
     Object.keys(form).forEach(key => {
-      if (key === 'skills') {
-        form.skills = Array.isArray(data.skills) ? data.skills : []
-      } else {
-        form[key] = data[key] ?? ''
-      }
+      form[key] = data[key] ?? ''
     })
 
-    skillsInput.value = form.skills.join(', ')
+    skillsInput.value = Array.isArray(data.skills)
+      ? data.skills.join(', ')
+      : ''
+
+    if (Array.isArray(data.social_links) && data.social_links.length) {
+      socialLinks.value = data.social_links.map(link =>
+        createSocial(link.name ?? '', link.url ?? '')
+      )
+    } else {
+      // Recuperar los enlaces antiguos si todavía no existe la lista nueva.
+      const oldLinks = [
+        ['Behance', data.behance_url],
+        ['LinkedIn', data.linkedin_url],
+        ['GitHub', data.github_url],
+        ['Instagram', data.instagram_url]
+      ]
+
+      socialLinks.value = oldLinks
+        .filter(([, url]) => clean(url))
+        .map(([name, url]) => createSocial(name, url))
+    }
   }
 
   loading.value = false
@@ -254,8 +318,6 @@ function selectPhoto(event) {
   preview.value = URL.createObjectURL(file)
   removeCurrentPhoto.value = false
   error.value = ''
-  success.value = ''
-
   event.target.value = ''
 }
 
@@ -268,6 +330,8 @@ function removePhoto() {
 }
 
 function getStoragePath(url) {
+  if (!url) return null
+
   const marker = '/project-images/'
   const index = url.indexOf(marker)
 
@@ -280,10 +344,37 @@ async function saveProfile() {
   error.value = ''
   success.value = ''
 
-  const { data: { user }, error: authError } =
-    await supabase.auth.getUser()
+  if (socialLinks.value.some(link => {
+    const hasName = clean(link.name)
+    const hasUrl = clean(link.url)
+    return hasName !== hasUrl
+  })) {
+    error.value = 'Cada enlace debe tener tanto un nombre como una dirección URL.'
+    return
+  }
 
-  if (authError || !user || user.id !== ADMIN_UID) {
+  const validLinks = socialLinks.value
+    .map(link => ({
+      name: clean(link.name),
+      url: clean(link.url)
+    }))
+    .filter(link => link.name && link.url)
+
+  const invalidLink = validLinks.find(link => {
+    try {
+      const url = new URL(link.url)
+      return !['http:', 'https:'].includes(url.protocol)
+    } catch {
+      return true
+    }
+  })
+
+  if (invalidLink) {
+    error.value = `La dirección de "${invalidLink.name}" no es válida. Utiliza una URL que comience con https://`
+    return
+  }
+
+  if (!await checkAdmin()) {
     error.value = 'No tienes autorización para guardar estos cambios.'
     return
   }
@@ -315,6 +406,10 @@ async function saveProfile() {
         .getPublicUrl(path).data.publicUrl
     }
 
+    // Mantener compatibilidad con los campos antiguos.
+    const findLegacy = name =>
+      validLinks.find(link => link.name.toLowerCase() === name.toLowerCase())?.url || null
+
     const profileData = {
       id: true,
       name: clean(form.name) || null,
@@ -323,14 +418,19 @@ async function saveProfile() {
       profile_image_url: imageUrl,
       location: clean(form.location) || null,
       email: clean(form.email) || null,
-      behance_url: clean(form.behance_url) || null,
-      linkedin_url: clean(form.linkedin_url) || null,
-      github_url: clean(form.github_url) || null,
-      instagram_url: clean(form.instagram_url) || null,
+
+      social_links: validLinks,
+
+      behance_url: findLegacy('Behance'),
+      linkedin_url: findLegacy('LinkedIn'),
+      github_url: findLegacy('GitHub'),
+      instagram_url: findLegacy('Instagram'),
+
       skills: clean(skillsInput.value)
         .split(',')
         .map(item => item.trim())
         .filter(Boolean),
+
       updated_at: new Date().toISOString()
     }
 
@@ -370,8 +470,6 @@ async function saveProfile() {
     }
 
     form.profile_image_url = imageUrl || ''
-    form.skills = profileData.skills
-
     photoFile.value = null
     removeCurrentPhoto.value = false
 
@@ -384,13 +482,10 @@ async function saveProfile() {
     console.error('Error guardando perfil:', err)
 
     if (uploadedPath) {
-      await supabase.storage
-        .from('project-images')
-        .remove([uploadedPath])
+      await supabase.storage.from('project-images').remove([uploadedPath])
     }
 
     error.value = err.message || 'No fue posible guardar tu perfil.'
-
   } finally {
     saving.value = false
   }
@@ -510,7 +605,8 @@ onUnmounted(() => {
 }
 
 .field small,
-.photo-controls small {
+.photo-controls small,
+.help-text {
   color: #777981;
   font-size: 10px;
 }
@@ -562,6 +658,72 @@ onUnmounted(() => {
   color: #ff8585;
   font-size: 11px;
   cursor: pointer;
+}
+
+.social-list {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.social-item {
+  padding: 20px;
+  background: #202125;
+  border: 1px solid #35363b;
+  border-radius: 8px;
+}
+
+.social-item-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.social-number {
+  color: #35c6d8;
+  font-size: 11px;
+}
+
+.social-item-heading strong {
+  flex: 1;
+  font-size: 12px;
+}
+
+.remove-social {
+  background: transparent;
+  border: none;
+  color: #ff8585;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.add-social-button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 20px;
+  padding: 13px 17px;
+  background: #203b40;
+  border: 1px solid #35c6d8;
+  border-radius: 6px;
+  color: #35c6d8;
+  font-size: 11px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.add-social-button:hover {
+  background: #29484d;
+}
+
+.add-social-button span {
+  font-size: 17px;
+}
+
+.help-text {
+  margin-top: 13px;
+  line-height: 1.6;
 }
 
 .actions {
@@ -620,6 +782,10 @@ onUnmounted(() => {
 
   .profile-section {
     padding: 20px;
+  }
+
+  .social-item {
+    padding: 15px;
   }
 }
 </style>
