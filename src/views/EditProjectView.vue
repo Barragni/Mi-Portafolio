@@ -1,26 +1,22 @@
 
 <template>
   <main class="editor-page">
-
     <header class="header">
       <div>
         <span class="eyebrow">GESTIÓN DE CONTENIDO</span>
         <h1>Editar proyecto</h1>
-        <p>Modifica la información de tu trabajo.</p>
+        <p>Modifica la información y presentación de tu trabajo.</p>
       </div>
-
       <button class="back-button" @click="router.push('/admin/projects')">
         ← Volver
       </button>
     </header>
 
-    <div v-if="loading" class="message">
-      Cargando proyecto...
-    </div>
+    <div v-if="loading" class="message">Cargando proyecto...</div>
 
     <form v-else-if="!loadError" @submit.prevent="saveChanges" class="form">
 
-      <!-- INFORMACIÓN GENERAL -->
+      <!-- 01 INFORMACIÓN GENERAL -->
       <section class="section">
         <div class="section-heading">
           <span class="section-number">01</span>
@@ -31,53 +27,28 @@
         </div>
 
         <div class="field">
-          <label for="title">Nombre del proyecto *</label>
-          <input
-            id="title"
-            v-model="form.title"
-            maxlength="120"
-            required
-          />
+          <label>Nombre del proyecto *</label>
+          <input v-model="form.title" maxlength="120" required/>
         </div>
 
         <div class="field">
-          <label for="shortDescription">Descripción corta</label>
-          <input
-            id="shortDescription"
-            v-model="form.short_description"
-            maxlength="180"
-          />
+          <label>Descripción corta</label>
+          <input v-model="form.short_description" maxlength="180"/>
         </div>
 
         <div class="field">
-          <label for="description">Descripción completa</label>
-          <textarea
-            id="description"
-            v-model="form.description"
-            rows="6"
-          ></textarea>
+          <label>Descripción completa</label>
+          <textarea v-model="form.description" rows="6"></textarea>
         </div>
 
         <div class="grid">
           <div class="field">
-            <label for="category">Categoría</label>
-
-            <select
-              id="category"
-              v-model="form.category"
-              :disabled="loadingCategories"
-            >
+            <label>Categoría</label>
+            <select v-model="form.category" :disabled="loadingCategories">
               <option value="">Sin categoría</option>
-
-              <option
-                v-for="category in categories"
-                :key="category.id"
-                :value="category.name"
-              >
+              <option v-for="category in categories" :key="category.id" :value="category.name">
                 {{ category.name }}
               </option>
-
-              <!-- Conserva categorías antiguas que ya no existan en el catálogo -->
               <option
                 v-if="form.category && !categories.some(item => item.name === form.category)"
                 :value="form.category"
@@ -85,12 +56,7 @@
                 {{ form.category }} (categoría anterior)
               </option>
             </select>
-
-            <small v-if="loadingCategories">
-              Cargando categorías...
-            </small>
-
-            <small v-else>
+            <small>
               <RouterLink to="/admin/categories" class="category-link">
                 Administrar categorías
               </RouterLink>
@@ -98,19 +64,18 @@
           </div>
 
           <div class="field">
-            <label for="year">Año del proyecto</label>
+            <label>Año del proyecto</label>
             <input
-              id="year"
               v-model.number="form.project_year"
               type="number"
               min="1900"
-              :max="new Date().getFullYear() + 5"
+              max="2100"
             />
           </div>
         </div>
       </section>
 
-      <!-- INFORMACIÓN PROFESIONAL -->
+      <!-- 02 INFORMACIÓN PROFESIONAL -->
       <section class="section">
         <div class="section-heading">
           <span class="section-number">02</span>
@@ -121,28 +86,24 @@
         </div>
 
         <div class="field">
-          <label for="role">Mi rol en el proyecto</label>
-          <input id="role" v-model="form.role"/>
+          <label>Mi rol en el proyecto</label>
+          <input v-model="form.role"/>
         </div>
 
         <div class="field">
-          <label for="tools">Herramientas y tecnologías</label>
-          <input
-            id="tools"
-            v-model="toolsInput"
-            placeholder="Vue, Figma, Photoshop, Python..."
-          />
+          <label>Herramientas y tecnologías</label>
+          <input v-model="toolsInput" placeholder="Vue, Figma, Python..."/>
           <small>Separa cada herramienta mediante una coma.</small>
         </div>
       </section>
 
-      <!-- MULTIMEDIA -->
+      <!-- 03 MULTIMEDIA TRADICIONAL -->
       <section class="section">
         <div class="section-heading">
           <span class="section-number">03</span>
           <div>
             <h2>Contenido multimedia</h2>
-            <p>Administra las imágenes y videos del proyecto.</p>
+            <p>Administra los recursos tradicionales del proyecto.</p>
           </div>
         </div>
 
@@ -156,19 +117,14 @@
             alt="Portada actual"
           />
 
-          <div v-else class="no-cover">
-            No hay una portada disponible.
-          </div>
+          <div v-else class="no-cover">No hay una portada disponible.</div>
 
-          <label for="cover">Reemplazar portada</label>
+          <label>Reemplazar portada</label>
           <input
-            id="cover"
             type="file"
             accept="image/jpeg,image/png,image/webp,image/gif"
             @change="selectCover"
           />
-
-          <small>JPG, PNG, WEBP o GIF. Máximo 10 MB.</small>
 
           <div v-if="coverPreview" class="new-cover">
             <span>Nueva portada seleccionada</span>
@@ -184,69 +140,78 @@
 
           <div class="gallery">
             <div
-              v-for="(url, index) in form.gallery_urls"
+              v-for="(url,index) in form.gallery_urls"
               :key="url"
               class="gallery-item"
             >
               <img :src="url" :alt="`Imagen ${index + 1}`"/>
-              <button
-                type="button"
-                @click="removeExistingImage(index)"
-                aria-label="Eliminar imagen"
-              >×</button>
+              <button type="button" @click="removeExistingImage(index)">×</button>
             </div>
 
             <div
-              v-for="(url, index) in previews"
+              v-for="(url,index) in previews"
               :key="url"
               class="gallery-item"
             >
               <img :src="url" alt="Nueva imagen"/>
-              <button
-                type="button"
-                @click="removeNewImage(index)"
-                aria-label="Eliminar imagen"
-              >×</button>
+              <button type="button" @click="removeNewImage(index)">×</button>
             </div>
           </div>
 
-          <label for="gallery">Agregar imágenes</label>
+          <label>Agregar imágenes</label>
           <input
-            id="gallery"
             type="file"
             multiple
             accept="image/jpeg,image/png,image/webp,image/gif"
             @change="selectGallery"
           />
-
           <small>Máximo 20 imágenes en total y 10 MB por imagen.</small>
         </div>
 
         <div class="field">
-          <label for="video">Enlace del video</label>
-          <input
-            id="video"
-            v-model="form.video_url"
-            type="url"
-            placeholder="https://www.youtube.com/watch?v=..."
-          />
+          <label>Enlace del video principal</label>
+          <input v-model="form.video_url" type="url" placeholder="https://..."/>
         </div>
 
         <div class="field">
-          <label for="projectUrl">Enlace externo del proyecto</label>
-          <input
-            id="projectUrl"
-            v-model="form.project_url"
-            type="url"
-            placeholder="https://..."
-          />
+          <label>Enlace externo del proyecto</label>
+          <input v-model="form.project_url" type="url" placeholder="https://..."/>
         </div>
       </section>
 
-      <!-- PUBLICACIÓN -->
-      <section class="section">
+      <!-- 04 CONSTRUCTOR NARRATIVO -->
+      <section class="section builder-section">
         <div class="section-heading">
           <span class="section-number">04</span>
+          <div>
+            <h2>Presentación narrativa</h2>
+            <p>Edita la estructura visual de este proyecto.</p>
+          </div>
+        </div>
+
+        <ProjectContentEditor
+          v-model="contentBlocks"
+          :project-id="String(route.params.id)"
+        />
+
+        <div class="preview-section">
+          <div class="preview-heading">
+            <span class="eyebrow">VISTA PREVIA</span>
+            <h3>Así se organizará tu presentación</h3>
+          </div>
+
+          <ProjectContentRenderer :model-value="contentBlocks"/>
+
+          <p v-if="!contentBlocks.blocks.length" class="empty-preview">
+            Este proyecto todavía no tiene bloques narrativos.
+          </p>
+        </div>
+      </section>
+
+      <!-- 05 PUBLICACIÓN -->
+      <section class="section">
+        <div class="section-heading">
+          <span class="section-number">05</span>
           <div>
             <h2>Publicación</h2>
             <p>Controla la visibilidad de tu trabajo.</p>
@@ -271,6 +236,7 @@
       </section>
 
       <p v-if="error" class="feedback error">{{ error }}</p>
+      <p v-if="success" class="feedback success">{{ success }}</p>
 
       <div class="actions">
         <button
@@ -286,7 +252,6 @@
           {{ saving ? 'Guardando...' : 'Guardar cambios →' }}
         </button>
       </div>
-
     </form>
 
     <div v-else class="message error">
@@ -295,7 +260,6 @@
         Volver a proyectos
       </button>
     </div>
-
   </main>
 </template>
 
@@ -303,6 +267,8 @@
 import { ref, reactive, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { supabase } from '../lib/supabase'
+import ProjectContentEditor from '../components/project-builder/ProjectContentEditor.vue'
+import ProjectContentRenderer from '../components/project-builder/ProjectContentRenderer.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -313,6 +279,7 @@ const loading = ref(true)
 const loadingCategories = ref(true)
 const saving = ref(false)
 const error = ref('')
+const success = ref('')
 const loadError = ref('')
 
 const categories = ref([])
@@ -323,6 +290,11 @@ const newImages = ref([])
 const previews = ref([])
 const removedImages = ref([])
 const oldCoverUrl = ref('')
+
+const contentBlocks = ref({
+  version: 1,
+  blocks: []
+})
 
 const form = reactive({
   title: '',
@@ -355,56 +327,64 @@ async function checkAdmin() {
 }
 
 async function loadCategories() {
-  const { data, error } = await supabase
-    .from('categories')
-    .select('id, name, slug')
-    .order('name', { ascending: true })
+  try {
+    const { data, error } = await supabase
+      .from('categories')
+      .select('id,name,slug')
+      .order('name', { ascending: true })
 
-  if (error) {
-    console.error('Error cargando categorías:', error)
-  } else {
+    if (error) throw error
     categories.value = data || []
+  } catch (err) {
+    console.error('Error cargando categorías:', err)
+  } finally {
+    loadingCategories.value = false
   }
-
-  loadingCategories.value = false
 }
 
 async function loadProject() {
   if (!await checkAdmin()) return
 
-  const { data, error: queryError } = await supabase
-    .from('projects')
-    .select('*')
-    .eq('id', route.params.id)
-    .single()
+  try {
+    const { data, error } = await supabase
+      .from('projects')
+      .select('*')
+      .eq('id', route.params.id)
+      .single()
 
-  if (queryError) {
-    loadError.value = 'No fue posible cargar el proyecto.'
+    if (error) throw error
+
+    Object.assign(form, data)
+
+    form.gallery_urls = Array.isArray(data.gallery_urls)
+      ? [...data.gallery_urls]
+      : []
+
+    form.tools = Array.isArray(data.tools) ? data.tools : []
+    toolsInput.value = form.tools.join(', ')
+    oldCoverUrl.value = data.cover_image_url || ''
+
+    contentBlocks.value =
+      data.content_blocks &&
+      Array.isArray(data.content_blocks.blocks)
+        ? JSON.parse(JSON.stringify(data.content_blocks))
+        : { version: 1, blocks: [] }
+
+  } catch (err) {
+    console.error('Error cargando proyecto:', err)
+    loadError.value = 'No fue posible cargar el proyecto: ' + err.message
+  } finally {
     loading.value = false
-    return
   }
-
-  Object.assign(form, data)
-
-  form.gallery_urls = [...(data.gallery_urls || [])]
-  form.tools = data.tools || []
-
-  toolsInput.value = form.tools.join(', ')
-  oldCoverUrl.value = data.cover_image_url || ''
-
-  loading.value = false
 }
 
 function validImage(file) {
-  const allowed = [
+  return [
     'image/jpeg',
     'image/png',
     'image/webp',
     'image/gif'
-  ]
-
-  return allowed.includes(file.type) &&
-    file.size <= 10 * 1024 * 1024
+  ].includes(file.type) && file.size <= 10 * 1024 * 1024
 }
 
 function selectCover(event) {
@@ -417,9 +397,7 @@ function selectCover(event) {
     return
   }
 
-  if (coverPreview.value) {
-    URL.revokeObjectURL(coverPreview.value)
-  }
+  if (coverPreview.value) URL.revokeObjectURL(coverPreview.value)
 
   coverFile.value = file
   coverPreview.value = URL.createObjectURL(file)
@@ -428,10 +406,7 @@ function selectCover(event) {
 }
 
 function removeCover() {
-  if (coverPreview.value) {
-    URL.revokeObjectURL(coverPreview.value)
-  }
-
+  if (coverPreview.value) URL.revokeObjectURL(coverPreview.value)
   coverFile.value = null
   coverPreview.value = ''
 }
@@ -486,14 +461,14 @@ async function uploadImage(file, folder) {
   const extension = file.name.split('.').pop().toLowerCase()
   const path = `${route.params.id}/${folder}/${crypto.randomUUID()}.${extension}`
 
-  const { error: uploadError } = await supabase.storage
+  const { error } = await supabase.storage
     .from('project-images')
     .upload(path, file, {
       contentType: file.type,
       upsert: false
     })
 
-  if (uploadError) throw uploadError
+  if (error) throw error
 
   return supabase.storage
     .from('project-images')
@@ -502,6 +477,7 @@ async function uploadImage(file, folder) {
 
 async function saveChanges() {
   error.value = ''
+  success.value = ''
 
   if (!form.title.trim()) {
     error.value = 'El título es obligatorio.'
@@ -511,7 +487,6 @@ async function saveChanges() {
   if (!await checkAdmin()) return
 
   saving.value = true
-
   const uploadedUrls = []
 
   try {
@@ -546,6 +521,13 @@ async function saveChanges() {
       gallery_urls: [...form.gallery_urls, ...addedGallery],
       video_url: form.video_url.trim() || null,
       project_url: form.project_url.trim() || null,
+
+      // Guardar la presentación narrativa.
+      content_blocks: {
+        version: 1,
+        blocks: contentBlocks.value.blocks
+      },
+
       is_published: form.is_published,
       featured: form.featured,
       updated_at: new Date().toISOString()
@@ -558,7 +540,7 @@ async function saveChanges() {
 
     if (updateError) throw updateError
 
-    // Retirar archivos que ya no se utilizan.
+    // Eliminar imágenes tradicionales retiradas.
     const oldFiles = [...removedImages.value]
 
     if (coverFile.value && oldCoverUrl.value) {
@@ -573,7 +555,7 @@ async function saveChanges() {
         .remove(paths)
 
       if (cleanupError) {
-        console.error('No se pudieron eliminar algunos archivos antiguos:', cleanupError)
+        console.error('Error eliminando archivos antiguos:', cleanupError)
       }
     }
 
@@ -584,7 +566,8 @@ async function saveChanges() {
 
     error.value = err.message || 'No fue posible actualizar el proyecto.'
 
-    // Retirar únicamente los archivos nuevos si falla la actualización.
+    // Si falla el guardado, retirar solamente las imágenes nuevas subidas
+    // desde este formulario. Los bloques existentes permanecen intactos.
     const paths = uploadedUrls.map(storagePath).filter(Boolean)
 
     if (paths.length) {
@@ -606,17 +589,14 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
-  if (coverPreview.value) {
-    URL.revokeObjectURL(coverPreview.value)
-  }
-
+  if (coverPreview.value) URL.revokeObjectURL(coverPreview.value)
   previews.value.forEach(url => URL.revokeObjectURL(url))
 })
 </script>
 
 <style scoped>
 .editor-page {
-  max-width: 1000px;
+  max-width: 1100px;
   margin: auto;
   padding: 40px;
   color: #f1f2f3;
@@ -642,9 +622,11 @@ h1 {
   font-size: 29px;
 }
 
-.header p {
+.header p,
+.section-heading p {
   color: #929397;
   font-size: 12px;
+  line-height: 1.6;
 }
 
 .form {
@@ -684,7 +666,6 @@ h1 {
 }
 
 .section-heading p {
-  color: #929397;
   font-size: 11px;
 }
 
@@ -693,10 +674,6 @@ h1 {
   flex-direction: column;
   gap: 9px;
   margin-bottom: 20px;
-}
-
-.field:last-child {
-  margin-bottom: 0;
 }
 
 label {
@@ -723,15 +700,6 @@ input:focus,
 textarea:focus,
 select:focus {
   border-color: #35c6d8;
-}
-
-select {
-  cursor: pointer;
-}
-
-select option {
-  background: #202125;
-  color: white;
 }
 
 textarea {
@@ -762,7 +730,6 @@ textarea {
   max-height: 160px;
   object-fit: cover;
   border-radius: 7px;
-  margin-bottom: 12px;
 }
 
 .no-cover {
@@ -911,6 +878,12 @@ textarea {
 
 .error {
   color: #ff8585;
+  background: #422527;
+}
+
+.success {
+  color: #64ce9b;
+  background: #203c31;
 }
 
 .message {
@@ -921,6 +894,30 @@ textarea {
   flex-direction: column;
   align-items: center;
   gap: 15px;
+}
+
+.builder-section {
+  overflow: hidden;
+}
+
+.preview-section {
+  margin-top: 35px;
+  padding-top: 25px;
+  border-top: 1px solid #35363b;
+}
+
+.preview-heading {
+  margin-bottom: 25px;
+}
+
+.preview-heading h3 {
+  margin-top: 12px;
+  font-size: 16px;
+}
+
+.empty-preview {
+  color: #929397;
+  font-size: 12px;
 }
 
 @media(max-width:650px) {

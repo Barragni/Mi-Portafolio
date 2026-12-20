@@ -2,6 +2,7 @@
 <template>
   <main class="detail-page">
 
+    <!-- NAVEGACIÓN -->
     <nav class="detail-nav">
       <RouterLink to="/" class="brand">
         <span class="brand-mark">J.</span>
@@ -13,6 +14,7 @@
       </RouterLink>
     </nav>
 
+    <!-- ESTADOS -->
     <div v-if="loading" class="state-message">
       Cargando proyecto...
     </div>
@@ -20,11 +22,14 @@
     <div v-else-if="error" class="state-message">
       <h2>Proyecto no disponible</h2>
       <p>{{ error }}</p>
-      <RouterLink to="/" class="back-button">Volver al portafolio</RouterLink>
+      <RouterLink to="/" class="back-button">
+        Volver al portafolio
+      </RouterLink>
     </div>
 
     <template v-else-if="project">
 
+      <!-- PORTADA -->
       <header class="project-hero">
         <div class="hero-content">
           <span class="eyebrow">
@@ -41,6 +46,7 @@
             <span v-if="project.project_year">
               {{ project.project_year }}
             </span>
+
             <span v-if="project.role">
               {{ project.role }}
             </span>
@@ -56,10 +62,12 @@
         </div>
       </header>
 
+      <!-- INFORMACIÓN DEL PROYECTO -->
       <section class="project-content">
 
         <div class="description-section">
           <span class="eyebrow">SOBRE EL PROYECTO</span>
+
           <h2>Una mirada al proceso<span>.</span></h2>
 
           <p class="description">
@@ -68,6 +76,7 @@
         </div>
 
         <aside class="project-information">
+
           <div v-if="project.category" class="info-item">
             <span>CATEGORÍA</span>
             <strong>{{ project.category }}</strong>
@@ -85,8 +94,12 @@
 
           <div v-if="project.tools?.length" class="info-item">
             <span>HERRAMIENTAS</span>
+
             <div class="tools">
-              <span v-for="tool in project.tools" :key="tool">
+              <span
+                v-for="tool in project.tools"
+                :key="tool"
+              >
                 {{ tool }}
               </span>
             </div>
@@ -101,12 +114,28 @@
           >
             Ver proyecto externo ↗
           </a>
-        </aside>
 
+        </aside>
       </section>
 
+      <!-- NUEVA PRESENTACIÓN DINÁMICA -->
       <section
-        v-if="project.gallery_urls?.length"
+        v-if="hasContentBlocks"
+        class="dynamic-content-section"
+      >
+        <div class="dynamic-content-header">
+          <span class="eyebrow">DESARROLLO DEL PROYECTO</span>
+          <h2>Explora el proceso<span>.</span></h2>
+        </div>
+
+        <ProjectContentRenderer
+          :model-value="project.content_blocks"
+        />
+      </section>
+
+      <!-- CONTENIDO ANTIGUO: GALERÍA -->
+      <section
+        v-if="!hasContentBlocks && project.gallery_urls?.length"
         class="gallery-section"
       >
         <div class="section-heading">
@@ -125,7 +154,11 @@
         </div>
       </section>
 
-      <section v-if="safeVideoUrl" class="video-section">
+      <!-- CONTENIDO ANTIGUO: VIDEO -->
+      <section
+        v-if="!hasContentBlocks && safeVideoUrl"
+        class="video-section"
+      >
         <span class="eyebrow">VIDEO</span>
         <h2>En movimiento<span>.</span></h2>
 
@@ -139,9 +172,12 @@
         </div>
       </section>
 
+      <!-- CIERRE -->
       <section class="detail-contact">
         <span class="eyebrow">FIN DEL PROYECTO</span>
+
         <h2>Gracias por explorar mi trabajo.</h2>
+
         <RouterLink to="/#proyectos" class="back-button">
           ← Explorar más proyectos
         </RouterLink>
@@ -149,6 +185,7 @@
 
     </template>
 
+    <!-- FOOTER -->
     <footer class="footer">
       <span>J. PORTFOLIO © 2026</span>
       <span>DISEÑADO Y DESARROLLADO CON CURIOSIDAD.</span>
@@ -158,9 +195,10 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { supabase } from '../lib/supabase'
+import ProjectContentRenderer from '../components/project-builder/ProjectContentRenderer.vue'
 
 const route = useRoute()
 
@@ -168,6 +206,14 @@ const project = ref(null)
 const loading = ref(true)
 const error = ref('')
 
+// Comprueba si existen bloques con contenido.
+const hasContentBlocks = computed(() => {
+  const blocks = project.value?.content_blocks?.blocks
+
+  return Array.isArray(blocks) && blocks.length > 0
+})
+
+// Compatibilidad con videos antiguos.
 const safeVideoUrl = computed(() => {
   const value = project.value?.video_url
 
@@ -177,7 +223,11 @@ const safeVideoUrl = computed(() => {
     const url = new URL(value)
 
     if (url.hostname === 'youtu.be') {
-      return `https://www.youtube-nocookie.com/embed/${url.pathname.slice(1)}`
+      const id = url.pathname.slice(1)
+
+      return id
+        ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`
+        : ''
     }
 
     if (
@@ -187,7 +237,7 @@ const safeVideoUrl = computed(() => {
       const id = url.searchParams.get('v')
 
       return id
-        ? `https://www.youtube-nocookie.com/embed/${id}`
+        ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`
         : ''
     }
 
@@ -211,32 +261,54 @@ const safeVideoUrl = computed(() => {
 async function loadProject() {
   loading.value = true
   error.value = ''
+  project.value = null
 
-  const { data, error: queryError } = await supabase
-    .from('projects')
-    .select('*')
-    .eq('slug', route.params.slug)
-    .eq('is_published', true)
-    .maybeSingle()
+  try {
+    const { data, error: queryError } = await supabase
+      .from('projects')
+      .select('*')
+      .eq('slug', route.params.slug)
+      .eq('is_published', true)
+      .maybeSingle()
 
-  if (queryError) {
-    console.error(queryError)
+    if (queryError) throw queryError
+
+    if (!data) {
+      error.value = 'Este proyecto no existe o no está publicado.'
+      return
+    }
+
+    project.value = {
+      ...data,
+      gallery_urls: Array.isArray(data.gallery_urls)
+        ? data.gallery_urls
+        : [],
+      tools: Array.isArray(data.tools)
+        ? data.tools
+        : [],
+      content_blocks:
+        data.content_blocks &&
+        typeof data.content_blocks === 'object' &&
+        Array.isArray(data.content_blocks.blocks)
+          ? data.content_blocks
+          : { version: 1, blocks: [] }
+    }
+
+  } catch (err) {
+    console.error('Error cargando proyecto:', err)
     error.value = 'No fue posible cargar el proyecto.'
+  } finally {
     loading.value = false
-    return
   }
-
-  if (!data) {
-    error.value = 'Este proyecto no existe o no está publicado.'
-    loading.value = false
-    return
-  }
-
-  project.value = data
-  loading.value = false
 }
 
 onMounted(loadProject)
+
+// Permite navegar entre proyectos sin reutilizar datos anteriores.
+watch(
+  () => route.params.slug,
+  () => loadProject()
+)
 </script>
 
 <style scoped>
@@ -261,6 +333,7 @@ onMounted(loadProject)
   align-items: center;
   gap: 12px;
   text-decoration: none;
+  color: white;
   font-size: 10px;
   font-weight: bold;
   letter-spacing: 3px;
@@ -286,6 +359,8 @@ onMounted(loadProject)
 .back-link:hover {
   color: #35c6d8;
 }
+
+/* PORTADA */
 
 .project-hero {
   padding: 90px 10%;
@@ -337,6 +412,8 @@ onMounted(loadProject)
   object-fit: cover;
 }
 
+/* INFORMACIÓN */
+
 .project-content {
   display: grid;
   grid-template-columns: 1fr 300px;
@@ -347,7 +424,8 @@ onMounted(loadProject)
 
 .description-section h2,
 .section-heading h2,
-.video-section h2 {
+.video-section h2,
+.dynamic-content-header h2 {
   margin: 20px 0;
   font-size: 32px;
   letter-spacing: -1px;
@@ -355,7 +433,8 @@ onMounted(loadProject)
 
 .description-section h2 span,
 .section-heading h2 span,
-.video-section h2 span {
+.video-section h2 span,
+.dynamic-content-header h2 span {
   color: #35c6d8;
 }
 
@@ -410,6 +489,24 @@ onMounted(loadProject)
   text-decoration: none;
 }
 
+/* NUEVA PRESENTACIÓN */
+
+.dynamic-content-section {
+  padding: 100px 10%;
+  background: #111214;
+}
+
+.dynamic-content-header {
+  max-width: 850px;
+  margin: 0 auto 55px;
+}
+
+.dynamic-content-header h2 {
+  font-size: clamp(30px, 4vw, 42px);
+}
+
+/* GALERÍA ANTIGUA */
+
 .gallery-section,
 .video-section {
   padding: 100px 10%;
@@ -434,6 +531,8 @@ onMounted(loadProject)
   border-radius: 7px;
 }
 
+/* VIDEO ANTIGUO */
+
 .video-section {
   background: #18191c;
 }
@@ -454,6 +553,8 @@ onMounted(loadProject)
   height: 100%;
   border: 0;
 }
+
+/* CIERRE */
 
 .detail-contact {
   padding: 110px 20px;
@@ -480,6 +581,8 @@ onMounted(loadProject)
   background: #83e5ed;
 }
 
+/* ESTADOS */
+
 .state-message {
   min-height: 65vh;
   display: flex;
@@ -489,11 +592,14 @@ onMounted(loadProject)
   gap: 15px;
   color: #929397;
   text-align: center;
+  padding: 30px;
 }
 
 .state-message h2 {
   color: white;
 }
+
+/* FOOTER */
 
 .footer {
   display: flex;
@@ -506,6 +612,8 @@ onMounted(loadProject)
   font-size: 9px;
   letter-spacing: 1px;
 }
+
+/* RESPONSIVE */
 
 @media(max-width: 750px) {
   .project-hero,
@@ -525,8 +633,13 @@ onMounted(loadProject)
   }
 
   .gallery-section,
-  .video-section {
+  .video-section,
+  .dynamic-content-section {
     padding: 65px 7%;
+  }
+
+  .dynamic-content-header {
+    margin-bottom: 35px;
   }
 
   .detail-contact h2 {
@@ -535,6 +648,20 @@ onMounted(loadProject)
 
   .footer {
     padding: 25px 7%;
+  }
+}
+
+@media(max-width: 450px) {
+  .detail-nav {
+    padding: 0 5%;
+  }
+
+  .hero-content h1 {
+    font-size: 38px;
+  }
+
+  .footer {
+    flex-direction: column;
   }
 }
 </style>
