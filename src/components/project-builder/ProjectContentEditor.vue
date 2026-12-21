@@ -1,20 +1,15 @@
 
 <template>
   <section class="builder">
-
     <header class="builder-header">
       <div>
         <span class="eyebrow">CONSTRUCTOR DE CONTENIDO</span>
         <h2>Presentación del proyecto</h2>
         <p>Construye la narrativa de tu proyecto mediante bloques.</p>
       </div>
-
-      <span class="block-count">
-        {{ blocks.length }} bloques
-      </span>
+      <span class="block-count">{{ blocks.length }} bloques</span>
     </header>
 
-    <!-- LISTA DE BLOQUES -->
     <div v-if="blocks.length" class="builder-list">
       <article
         v-for="(block, index) in blocks"
@@ -27,7 +22,6 @@
         @drop="dropBlock(index)"
         @dragend="endDrag"
       >
-
         <header class="block-toolbar">
           <div class="block-identity">
             <span class="drag-handle">⠿</span>
@@ -92,7 +86,6 @@
         <!-- IMAGEN -->
         <div v-else-if="block.type === 'image'" class="block-fields">
           <label>Imagen</label>
-
           <input
             type="file"
             accept="image/jpeg,image/png,image/webp,image/gif"
@@ -101,7 +94,6 @@
 
           <div v-if="block.data.url" class="image-preview-container">
             <img :src="block.data.url" class="image-preview" />
-
             <button
               type="button"
               class="remove-image"
@@ -112,10 +104,10 @@
           </div>
 
           <label>Descripción alternativa</label>
-          <input v-model="block.data.alt" placeholder="Describe la imagen"/>
+          <input v-model="block.data.alt" placeholder="Describe la imagen" />
 
           <label>Pie de imagen</label>
-          <input v-model="block.data.caption" placeholder="Descripción opcional"/>
+          <input v-model="block.data.caption" placeholder="Descripción opcional" />
 
           <label>Distribución</label>
           <select v-model="block.data.width">
@@ -128,7 +120,6 @@
         <!-- GALERÍA -->
         <div v-else-if="block.type === 'gallery'" class="block-fields">
           <label>Distribución</label>
-
           <select v-model="block.data.layout">
             <option value="grid">Cuadrícula</option>
             <option value="two">Dos columnas</option>
@@ -137,7 +128,6 @@
           </select>
 
           <label>Agregar imágenes</label>
-
           <input
             type="file"
             multiple
@@ -151,18 +141,16 @@
               :key="image.id"
               class="gallery-thumb"
             >
-              <img :src="image.url" :alt="image.alt"/>
+              <img :src="image.url" :alt="image.alt" />
 
               <button
                 type="button"
                 class="remove-gallery-image"
                 @click="removeGalleryImage(block, imageIndex)"
-              >
-                ×
-              </button>
+              >×</button>
 
-              <input v-model="image.caption" placeholder="Pie de foto"/>
-              <input v-model="image.alt" placeholder="Texto alternativo"/>
+              <input v-model="image.caption" placeholder="Pie de foto" />
+              <input v-model="image.alt" placeholder="Texto alternativo" />
             </article>
           </div>
 
@@ -171,9 +159,10 @@
 
         <!-- VIDEO -->
         <div v-else-if="block.type === 'video'" class="block-fields">
-
           <div class="video-methods">
-            <span class="video-method-title">¿Cómo quieres agregar el video?</span>
+            <span class="video-method-title">
+              ¿Cómo quieres agregar el video?
+            </span>
 
             <div class="video-tabs">
               <button
@@ -196,47 +185,43 @@
             </div>
           </div>
 
-          <!-- INSERTAR ENLACE -->
+          <!-- TÍTULO DEL VIDEO -->
+          <label>Título del video</label>
+          <input
+            v-model="block.data.heading"
+            placeholder="Ej. Demostración de SpeakEasy"
+            maxlength="150"
+          />
+
+          <!-- ENLACE -->
           <div v-if="videoModes[block.id] !== 'upload'" class="video-option">
-
             <label>URL del video</label>
-
             <input
               v-model="block.data.url"
               type="url"
               placeholder="https://www.youtube.com/watch?v=..."
             />
-
             <small>
-              Puedes utilizar YouTube, Vimeo o una URL directa de video.
+              Compatible con YouTube, Vimeo y enlaces directos.
             </small>
-
           </div>
 
-          <!-- SUBIR ARCHIVO -->
+          <!-- ARCHIVO -->
           <div v-else class="video-option">
-
             <label>Seleccionar archivo de video</label>
-
             <input
               type="file"
               accept="video/mp4,video/webm"
               @change="uploadVideo($event, block)"
             />
-
             <small>
-              Formatos admitidos: MP4 y WEBM.
-              Tamaño máximo de esta interfaz: 100 MB.
+              Formatos MP4 y WEBM. Máximo 100 MB desde este editor.
             </small>
-
           </div>
 
           <!-- PREVISUALIZACIÓN -->
           <div v-if="block.data.url" class="video-preview">
-
-            <span class="preview-label">
-              VISTA PREVIA DEL VIDEO
-            </span>
+            <span class="preview-label">VISTA PREVIA</span>
 
             <div
               v-if="videoSource(block.data.url)?.type === 'embed'"
@@ -273,32 +258,24 @@
             >
               Quitar video
             </button>
-
           </div>
 
           <label>Descripción del video</label>
-
-          <input
+          <textarea
             v-model="block.data.caption"
-            placeholder="Ej. Demostración del funcionamiento de SpeakEasy"
-          />
+            rows="3"
+            placeholder="Explica qué muestra este video..."
+          ></textarea>
 
-          <p
-            v-if="uploadingId === block.id"
-            class="upload-status"
-          >
+          <p v-if="uploadingId === block.id" class="upload-status">
             Subiendo video...
           </p>
-
         </div>
 
         <!-- TEXTO + IMAGEN -->
-        <div
-          v-else-if="block.type === 'text_image'"
-          class="block-fields"
-        >
+        <div v-else-if="block.type === 'text_image'" class="block-fields">
           <label>Título</label>
-          <input v-model="block.data.heading" placeholder="Título de la sección"/>
+          <input v-model="block.data.heading" placeholder="Título de la sección" />
 
           <label>Contenido</label>
           <textarea
@@ -314,11 +291,7 @@
             @change="uploadSingleImage($event, block)"
           />
 
-          <img
-            v-if="block.data.url"
-            :src="block.data.url"
-            class="image-preview"
-          />
+          <img v-if="block.data.url" :src="block.data.url" class="image-preview" />
 
           <label>Posición de la imagen</label>
           <select v-model="block.data.position">
@@ -327,7 +300,7 @@
           </select>
 
           <label>Pie de imagen</label>
-          <input v-model="block.data.caption" placeholder="Descripción opcional"/>
+          <input v-model="block.data.caption" placeholder="Descripción opcional" />
         </div>
 
         <!-- CITA -->
@@ -340,24 +313,23 @@
           ></textarea>
 
           <label>Autor o referencia</label>
-          <input v-model="block.data.author" placeholder="Autor opcional"/>
+          <input v-model="block.data.author" placeholder="Autor opcional" />
         </div>
 
         <p v-if="uploadingId === block.id" class="upload-status">
           Subiendo archivo...
         </p>
-
       </article>
     </div>
 
-    <!-- ESTADO VACÍO -->
+    <!-- VACÍO -->
     <div v-else class="empty-blocks">
       <span class="empty-icon">▧</span>
       <strong>Tu presentación está vacía</strong>
       <p>Agrega tu primer bloque para comenzar.</p>
     </div>
 
-    <!-- AGREGAR BLOQUES -->
+    <!-- AGREGAR -->
     <section class="add-block">
       <h3>Agregar un bloque</h3>
       <p>Selecciona el tipo de contenido que deseas incorporar.</p>
@@ -375,15 +347,12 @@
       </div>
     </section>
 
-    <p v-if="error" class="error-message">
-      {{ error }}
-    </p>
+    <p v-if="error" class="error-message">{{ error }}</p>
 
     <footer class="builder-footer">
       <span>Los cambios se guardan desde el formulario del proyecto.</span>
       <span>{{ blocks.length }} bloques en total</span>
     </footer>
-
   </section>
 </template>
 
@@ -399,20 +368,13 @@ const props = defineProps({
       blocks: []
     })
   },
-
   projectId: {
     type: String,
     default: null
   }
 })
 
-const emit = defineEmits([
-  'update:modelValue'
-])
-
-// --------------------------------------------------
-// CONFIGURACIÓN
-// --------------------------------------------------
+const emit = defineEmits(['update:modelValue'])
 
 const blockLabels = {
   text: 'Texto y encabezados',
@@ -432,10 +394,6 @@ const blockTypes = [
   { id: 'quote', label: 'Cita', icon: '“' }
 ]
 
-// --------------------------------------------------
-// ESTADOS
-// --------------------------------------------------
-
 function normalize(value) {
   const source = value && typeof value === 'object'
     ? value
@@ -450,22 +408,15 @@ function normalize(value) {
 }
 
 const blocks = ref(normalize(props.modelValue).blocks)
-
 const draggingIndex = ref(null)
 const uploadingId = ref(null)
 const error = ref('')
-
-// Cada bloque de video mantiene su propia pestaña.
 const videoModes = reactive({})
 
 let lastEmitted = JSON.stringify({
   version: 1,
   blocks: blocks.value
 })
-
-// --------------------------------------------------
-// SINCRONIZACIÓN
-// --------------------------------------------------
 
 watch(
   blocks,
@@ -499,10 +450,6 @@ watch(
   { deep: true }
 )
 
-// --------------------------------------------------
-// CREAR BLOQUES
-// --------------------------------------------------
-
 function makeBlock(type) {
   const defaults = {
     text: {
@@ -510,24 +457,21 @@ function makeBlock(type) {
       subtitle: '',
       body: ''
     },
-
     image: {
       url: '',
       alt: '',
       caption: '',
       width: 'full'
     },
-
     gallery: {
       layout: 'grid',
       images: []
     },
-
     video: {
+      heading: '',
       url: '',
       caption: ''
     },
-
     text_image: {
       heading: '',
       body: '',
@@ -535,7 +479,6 @@ function makeBlock(type) {
       position: 'left',
       caption: ''
     },
-
     quote: {
       text: '',
       author: ''
@@ -562,25 +505,15 @@ function addBlock(type) {
   error.value = ''
 }
 
-// --------------------------------------------------
-// ORGANIZACIÓN
-// --------------------------------------------------
-
 function removeBlock(index) {
   if (!confirm('¿Eliminar este bloque?')) return
 
-  const block = blocks.value[index]
-
-  delete videoModes[block.id]
-
+  delete videoModes[blocks.value[index].id]
   blocks.value.splice(index, 1)
 }
 
 function duplicateBlock(index) {
-  const copy = JSON.parse(
-    JSON.stringify(blocks.value[index])
-  )
-
+  const copy = JSON.parse(JSON.stringify(blocks.value[index]))
   copy.id = crypto.randomUUID()
 
   if (copy.type === 'gallery') {
@@ -600,12 +533,7 @@ function duplicateBlock(index) {
 function moveBlock(index, direction) {
   const target = index + direction
 
-  if (
-    target < 0 ||
-    target >= blocks.value.length
-  ) {
-    return
-  }
+  if (target < 0 || target >= blocks.value.length) return
 
   const updated = [...blocks.value]
   const [item] = updated.splice(index, 1)
@@ -619,39 +547,26 @@ function startDrag(index, event) {
 
   if (event.dataTransfer) {
     event.dataTransfer.effectAllowed = 'move'
-    event.dataTransfer.setData(
-      'text/plain',
-      String(index)
-    )
+    event.dataTransfer.setData('text/plain', String(index))
   }
 }
 
 function dropBlock(targetIndex) {
   const sourceIndex = draggingIndex.value
 
-  if (
-    sourceIndex === null ||
-    sourceIndex === targetIndex
-  ) {
-    return
-  }
+  if (sourceIndex === null || sourceIndex === targetIndex) return
 
   const updated = [...blocks.value]
   const [item] = updated.splice(sourceIndex, 1)
 
   updated.splice(targetIndex, 0, item)
   blocks.value = updated
-
   draggingIndex.value = null
 }
 
 function endDrag() {
   draggingIndex.value = null
 }
-
-// --------------------------------------------------
-// SUBIDA DE IMÁGENES
-// --------------------------------------------------
 
 async function uploadFile(file, folder, allowedTypes, maxSize) {
   if (!file || !allowedTypes.includes(file.type)) {
@@ -760,45 +675,29 @@ function removeGalleryImage(block, index) {
   block.data.images.splice(index, 1)
 }
 
-// --------------------------------------------------
-// SUBIDA DE VIDEOS
-// --------------------------------------------------
-
-const videoTypes = [
-  'video/mp4',
-  'video/webm'
-]
-
 async function uploadVideo(event, block) {
   const file = event.target.files?.[0]
-
   if (!file) return
 
   uploadingId.value = block.id
   error.value = ''
 
   try {
-    const url = await uploadFile(
+    block.data.url = await uploadFile(
       file,
       'videos',
-      videoTypes,
+      ['video/mp4', 'video/webm'],
       100 * 1024 * 1024
     )
-
-    block.data.url = url
   } catch (err) {
     error.value =
       err.message ||
-      'No se pudo subir el video. Comprueba los límites de Supabase Storage.'
+      'No se pudo subir el video. Comprueba los límites de Storage.'
   } finally {
     uploadingId.value = null
     event.target.value = ''
   }
 }
-
-// --------------------------------------------------
-// PREVISUALIZACIÓN DE VIDEOS
-// --------------------------------------------------
 
 function videoSource(value) {
   if (!value) return null
@@ -806,10 +705,7 @@ function videoSource(value) {
   try {
     const url = new URL(value)
 
-    if (
-      url.hostname === 'youtu.be' ||
-      url.hostname === 'www.youtu.be'
-    ) {
+    if (url.hostname === 'youtu.be') {
       const id = url.pathname.split('/').filter(Boolean)[0]
 
       return id
@@ -826,14 +722,12 @@ function videoSource(value) {
     ) {
       const id = url.searchParams.get('v')
 
-      if (id) {
-        return {
-          type: 'embed',
-          url: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`
-        }
-      }
-
-      return null
+      return id
+        ? {
+            type: 'embed',
+            url: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`
+          }
+        : null
     }
 
     if (
@@ -842,14 +736,12 @@ function videoSource(value) {
     ) {
       const id = url.pathname.split('/').filter(Boolean)[0]
 
-      if (/^\d+$/.test(id)) {
-        return {
-          type: 'embed',
-          url: `https://player.vimeo.com/video/${id}`
-        }
-      }
-
-      return null
+      return /^\d+$/.test(id)
+        ? {
+            type: 'embed',
+            url: `https://player.vimeo.com/video/${id}`
+          }
+        : null
     }
 
     if (/\.(mp4|webm)(\?.*)?$/i.test(url.pathname + url.search)) {
@@ -860,7 +752,6 @@ function videoSource(value) {
     }
 
     return null
-
   } catch {
     return null
   }
@@ -1040,8 +931,7 @@ function videoSource(value) {
   border-radius: 6px;
 }
 
-.remove-image,
-.remove-gallery-image {
+.remove-image {
   padding: 8px 12px;
   border: 1px solid #603b40;
   border-radius: 5px;
@@ -1053,10 +943,7 @@ function videoSource(value) {
 
 .image-grid {
   display: grid;
-  grid-template-columns: repeat(
-    auto-fill,
-    minmax(150px, 1fr)
-  );
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 14px;
   margin-top: 12px;
 }
@@ -1081,12 +968,14 @@ function videoSource(value) {
   position: absolute;
   top: 5px;
   right: 5px;
-  padding: 0;
   width: 25px;
   height: 25px;
+  border: none;
   border-radius: 50%;
   background: #151619;
+  color: #ff8585;
   font-size: 18px;
+  cursor: pointer;
 }
 
 /* VIDEO */

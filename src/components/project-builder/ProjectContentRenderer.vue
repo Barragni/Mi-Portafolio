@@ -12,7 +12,6 @@
       <!-- TEXTO -->
       <template v-if="block.type === 'text'">
         <div class="text-content">
-
           <h2 v-if="block.data.heading">
             {{ block.data.heading }}
           </h2>
@@ -27,7 +26,6 @@
           >
             {{ paragraph }}
           </p>
-
         </div>
       </template>
 
@@ -74,18 +72,24 @@
         </div>
       </template>
 
-      <!-- VIDEO -->
+      <!-- VIDEO CON TÍTULO -->
       <template v-else-if="block.type === 'video'">
         <div
           v-if="videoSource(block.data.url)"
           class="video-block"
         >
-          <div class="video-wrapper">
+          <header
+            v-if="block.data.heading"
+            class="video-heading"
+          >
+            <h2>{{ block.data.heading }}</h2>
+          </header>
 
+          <div class="video-wrapper">
             <iframe
               v-if="videoSource(block.data.url).type === 'embed'"
               :src="videoSource(block.data.url).url"
-              title="Video del proyecto"
+              :title="block.data.heading || 'Video del proyecto'"
               loading="lazy"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowfullscreen
@@ -98,7 +102,6 @@
               playsinline
               preload="metadata"
             ></video>
-
           </div>
 
           <p
@@ -116,7 +119,6 @@
           class="text-image-layout"
           :class="`image-${block.data.position || 'left'}`"
         >
-
           <figure
             v-if="block.data.url"
             class="text-image-media"
@@ -133,7 +135,6 @@
           </figure>
 
           <div class="text-image-content">
-
             <h2 v-if="block.data.heading">
               {{ block.data.heading }}
             </h2>
@@ -144,7 +145,6 @@
             >
               {{ paragraph }}
             </p>
-
           </div>
         </div>
       </template>
@@ -166,7 +166,6 @@
       </template>
 
     </section>
-
   </article>
 </template>
 
@@ -182,10 +181,6 @@ const props = defineProps({
     })
   }
 })
-
-// --------------------------------------------------
-// CONTENIDO
-// --------------------------------------------------
 
 const validBlocks = computed(() => {
   const blocks = props.modelValue?.blocks
@@ -214,20 +209,12 @@ const validBlocks = computed(() => {
   })
 })
 
-// --------------------------------------------------
-// PÁRRAFOS
-// --------------------------------------------------
-
 function paragraphs(value) {
   return String(value ?? '')
     .split(/\n{2,}/)
     .map(paragraph => paragraph.trim())
     .filter(Boolean)
 }
-
-// --------------------------------------------------
-// VIDEOS
-// --------------------------------------------------
 
 function videoSource(value) {
   if (!value) return null
@@ -266,15 +253,15 @@ function videoSource(value) {
       }
 
       if (url.pathname.startsWith('/embed/')) {
-        const id = url.pathname
+        const embedId = url.pathname
           .split('/')
           .filter(Boolean)[1]
 
-        if (!id) return null
+        if (!embedId) return null
 
         return {
           type: 'embed',
-          url: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`
+          url: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(embedId)}`
         }
       }
 
@@ -290,9 +277,7 @@ function videoSource(value) {
         .split('/')
         .filter(Boolean)[0]
 
-      if (!id || !/^\d+$/.test(id)) {
-        return null
-      }
+      if (!id || !/^\d+$/.test(id)) return null
 
       return {
         type: 'embed',
@@ -300,15 +285,8 @@ function videoSource(value) {
       }
     }
 
-    // VIDEOS DIRECTOS
-    const extension = url.pathname
-      .split('.')
-      .pop()
-      .toLowerCase()
-
-    if (
-      ['mp4', 'webm', 'ogg'].includes(extension)
-    ) {
+    // VIDEO DIRECTO
+    if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(url.pathname + url.search)) {
       return {
         type: 'file',
         url: value
@@ -336,9 +314,7 @@ function videoSource(value) {
   min-width: 0;
 }
 
-/* -----------------------------------------------
-   TEXTO
------------------------------------------------- */
+/* TEXTO */
 
 .text-content {
   max-width: 850px;
@@ -371,9 +347,7 @@ function videoSource(value) {
   white-space: pre-line;
 }
 
-/* -----------------------------------------------
-   IMAGEN INDIVIDUAL
------------------------------------------------- */
+/* IMAGEN */
 
 .single-image {
   margin: 0 auto;
@@ -399,10 +373,6 @@ function videoSource(value) {
   width: 65%;
 }
 
-/* -----------------------------------------------
-   PIES DE IMAGEN
------------------------------------------------- */
-
 figcaption {
   margin-top: 13px;
   color: #85868b;
@@ -411,9 +381,7 @@ figcaption {
   text-align: center;
 }
 
-/* -----------------------------------------------
-   GALERÍAS
------------------------------------------------- */
+/* GALERÍA */
 
 .gallery {
   display: grid;
@@ -452,12 +420,22 @@ figcaption {
   width: 100%;
 }
 
-/* -----------------------------------------------
-   VIDEO
------------------------------------------------- */
+/* VIDEO */
 
 .video-block {
   width: 100%;
+}
+
+.video-heading {
+  max-width: 900px;
+  margin: 0 auto 22px;
+}
+
+.video-heading h2 {
+  color: #f1f2f3;
+  font-size: clamp(23px, 3.5vw, 34px);
+  line-height: 1.3;
+  letter-spacing: -1px;
 }
 
 .video-wrapper {
@@ -480,16 +458,14 @@ figcaption {
 }
 
 .video-caption {
-  margin-top: 13px;
+  max-width: 850px;
+  margin: 15px auto 0;
   color: #85868b;
-  font-size: 11px;
-  line-height: 1.7;
-  text-align: center;
+  font-size: 12px;
+  line-height: 1.8;
 }
 
-/* -----------------------------------------------
-   TEXTO E IMAGEN
------------------------------------------------- */
+/* TEXTO + IMAGEN */
 
 .text-image-layout {
   display: grid;
@@ -522,9 +498,7 @@ figcaption {
   min-width: 0;
 }
 
-/* -----------------------------------------------
-   CITAS
------------------------------------------------- */
+/* CITAS */
 
 .quote-block {
   position: relative;
@@ -539,7 +513,7 @@ figcaption {
 .quote-mark {
   color: #35c6d8;
   font-size: 65px;
-  line-height: 0.8;
+  line-height: .8;
 }
 
 .quote-block p {
@@ -558,9 +532,7 @@ figcaption {
   font-style: normal;
 }
 
-/* -----------------------------------------------
-   RESPONSIVE
------------------------------------------------- */
+/* RESPONSIVE */
 
 @media (max-width: 750px) {
   .content-renderer {
