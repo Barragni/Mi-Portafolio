@@ -1,20 +1,33 @@
 
 <template>
   <main class="editor-page">
+
+    <!-- ENCABEZADO -->
     <header class="header">
       <div>
         <span class="eyebrow">GESTIÓN DE CONTENIDO</span>
         <h1>Editar proyecto</h1>
         <p>Modifica la información y presentación de tu trabajo.</p>
       </div>
-      <button class="back-button" @click="router.push('/admin/projects')">
+
+      <button
+        class="back-button"
+        type="button"
+        @click="router.push('/admin/projects')"
+      >
         ← Volver
       </button>
     </header>
 
-    <div v-if="loading" class="message">Cargando proyecto...</div>
+    <div v-if="loading" class="message">
+      Cargando proyecto...
+    </div>
 
-    <form v-else-if="!loadError" @submit.prevent="saveChanges" class="form">
+    <form
+      v-else-if="!loadError"
+      @submit.prevent="saveChanges"
+      class="form"
+    >
 
       <!-- 01 INFORMACIÓN GENERAL -->
       <section class="section">
@@ -27,28 +40,52 @@
         </div>
 
         <div class="field">
-          <label>Nombre del proyecto *</label>
-          <input v-model="form.title" maxlength="120" required/>
+          <label for="title">Nombre del proyecto *</label>
+          <input
+            id="title"
+            v-model="form.title"
+            maxlength="120"
+            required
+          />
         </div>
 
         <div class="field">
-          <label>Descripción corta</label>
-          <input v-model="form.short_description" maxlength="180"/>
+          <label for="shortDescription">Descripción corta</label>
+          <input
+            id="shortDescription"
+            v-model="form.short_description"
+            maxlength="180"
+          />
         </div>
 
         <div class="field">
-          <label>Descripción completa</label>
-          <textarea v-model="form.description" rows="6"></textarea>
+          <label for="description">Descripción completa</label>
+          <textarea
+            id="description"
+            v-model="form.description"
+            rows="6"
+          ></textarea>
         </div>
 
         <div class="grid">
           <div class="field">
-            <label>Categoría</label>
-            <select v-model="form.category" :disabled="loadingCategories">
+            <label for="category">Categoría</label>
+
+            <select
+              id="category"
+              v-model="form.category"
+              :disabled="loadingCategories"
+            >
               <option value="">Sin categoría</option>
-              <option v-for="category in categories" :key="category.id" :value="category.name">
+
+              <option
+                v-for="category in categories"
+                :key="category.id"
+                :value="category.name"
+              >
                 {{ category.name }}
               </option>
+
               <option
                 v-if="form.category && !categories.some(item => item.name === form.category)"
                 :value="form.category"
@@ -56,16 +93,21 @@
                 {{ form.category }} (categoría anterior)
               </option>
             </select>
+
             <small>
-              <RouterLink to="/admin/categories" class="category-link">
+              <RouterLink
+                to="/admin/categories"
+                class="category-link"
+              >
                 Administrar categorías
               </RouterLink>
             </small>
           </div>
 
           <div class="field">
-            <label>Año del proyecto</label>
+            <label for="year">Año del proyecto</label>
             <input
+              id="year"
               v-model.number="form.project_year"
               type="number"
               min="1900"
@@ -86,24 +128,31 @@
         </div>
 
         <div class="field">
-          <label>Mi rol en el proyecto</label>
-          <input v-model="form.role"/>
+          <label for="role">Mi rol en el proyecto</label>
+          <input
+            id="role"
+            v-model="form.role"
+          />
         </div>
 
         <div class="field">
-          <label>Herramientas y tecnologías</label>
-          <input v-model="toolsInput" placeholder="Vue, Figma, Python..."/>
+          <label for="tools">Herramientas y tecnologías</label>
+          <input
+            id="tools"
+            v-model="toolsInput"
+            placeholder="Vue, Figma, Photoshop, Python..."
+          />
           <small>Separa cada herramienta mediante una coma.</small>
         </div>
       </section>
 
-      <!-- 03 MULTIMEDIA TRADICIONAL -->
+      <!-- 03 CONTENIDO MULTIMEDIA -->
       <section class="section">
         <div class="section-heading">
           <span class="section-number">03</span>
           <div>
             <h2>Contenido multimedia</h2>
-            <p>Administra los recursos tradicionales del proyecto.</p>
+            <p>Administra las imágenes y videos del proyecto.</p>
           </div>
         </div>
 
@@ -117,19 +166,34 @@
             alt="Portada actual"
           />
 
-          <div v-else class="no-cover">No hay una portada disponible.</div>
+          <div v-else class="no-cover">
+            No hay una portada disponible.
+          </div>
 
-          <label>Reemplazar portada</label>
+          <label for="cover">Reemplazar portada</label>
+
           <input
+            id="cover"
             type="file"
             accept="image/jpeg,image/png,image/webp,image/gif"
             @change="selectCover"
           />
 
+          <small>JPG, PNG, WEBP o GIF. Máximo 10 MB.</small>
+
           <div v-if="coverPreview" class="new-cover">
             <span>Nueva portada seleccionada</span>
-            <img :src="coverPreview" alt="Nueva portada"/>
-            <button type="button" class="remove-button" @click="removeCover">
+
+            <img
+              :src="coverPreview"
+              alt="Nueva portada"
+            />
+
+            <button
+              type="button"
+              class="remove-button"
+              @click="removeCover"
+            >
               Cancelar reemplazo
             </button>
           </div>
@@ -139,53 +203,92 @@
           <label>Galería actual y nuevas imágenes</label>
 
           <div class="gallery">
+
             <div
-              v-for="(url,index) in form.gallery_urls"
+              v-for="(url, index) in form.gallery_urls"
               :key="url"
               class="gallery-item"
             >
-              <img :src="url" :alt="`Imagen ${index + 1}`"/>
-              <button type="button" @click="removeExistingImage(index)">×</button>
+              <img
+                :src="url"
+                :alt="`Imagen ${index + 1}`"
+              />
+
+              <button
+                type="button"
+                @click="removeExistingImage(index)"
+                aria-label="Eliminar imagen"
+              >
+                ×
+              </button>
             </div>
 
             <div
-              v-for="(url,index) in previews"
+              v-for="(url, index) in previews"
               :key="url"
               class="gallery-item"
             >
-              <img :src="url" alt="Nueva imagen"/>
-              <button type="button" @click="removeNewImage(index)">×</button>
+              <img
+                :src="url"
+                alt="Nueva imagen"
+              />
+
+              <button
+                type="button"
+                @click="removeNewImage(index)"
+                aria-label="Eliminar imagen"
+              >
+                ×
+              </button>
             </div>
+
           </div>
 
-          <label>Agregar imágenes</label>
+          <label for="gallery">Agregar imágenes</label>
+
           <input
+            id="gallery"
             type="file"
             multiple
             accept="image/jpeg,image/png,image/webp,image/gif"
             @change="selectGallery"
           />
-          <small>Máximo 20 imágenes en total y 10 MB por imagen.</small>
+
+          <small>
+            Máximo 20 imágenes en total y 10 MB por imagen.
+          </small>
         </div>
 
         <div class="field">
-          <label>Enlace del video principal</label>
-          <input v-model="form.video_url" type="url" placeholder="https://..."/>
+          <label for="video">Enlace del video</label>
+          <input
+            id="video"
+            v-model="form.video_url"
+            type="url"
+            placeholder="https://www.youtube.com/watch?v=..."
+          />
         </div>
 
         <div class="field">
-          <label>Enlace externo del proyecto</label>
-          <input v-model="form.project_url" type="url" placeholder="https://..."/>
+          <label for="projectUrl">Enlace externo del proyecto</label>
+          <input
+            id="projectUrl"
+            v-model="form.project_url"
+            type="url"
+            placeholder="https://..."
+          />
         </div>
       </section>
 
-      <!-- 04 CONSTRUCTOR NARRATIVO -->
+      <!-- 04 PRESENTACIÓN NARRATIVA -->
       <section class="section builder-section">
         <div class="section-heading">
           <span class="section-number">04</span>
           <div>
             <h2>Presentación narrativa</h2>
-            <p>Edita la estructura visual de este proyecto.</p>
+            <p>
+              Construye y organiza el contenido visual de tu proyecto.
+            </p>
           </div>
         </div>
 
@@ -197,13 +300,19 @@
         <div class="preview-section">
           <div class="preview-heading">
             <span class="eyebrow">VISTA PREVIA</span>
-            <h3>Así se organizará tu presentación</h3>
+            <h3>Presentación del proyecto</h3>
           </div>
 
-          <ProjectContentRenderer :model-value="contentBlocks"/>
+          <ProjectContentRenderer
+            :model-value="contentBlocks"
+          />
 
-          <p v-if="!contentBlocks.blocks.length" class="empty-preview">
+          <p
+            v-if="!contentBlocks.blocks.length"
+            class="empty-preview"
+          >
             Este proyecto todavía no tiene bloques narrativos.
+            Puedes agregarlos desde el constructor.
           </p>
         </div>
       </section>
@@ -219,25 +328,50 @@
         </div>
 
         <label class="check">
-          <input type="checkbox" v-model="form.featured"/>
+          <input
+            type="checkbox"
+            v-model="form.featured"
+          />
+
           <span>
             <strong>Destacar este proyecto</strong>
-            <small>Podrá aparecer en las secciones destacadas.</small>
+            <small>
+              Podrá aparecer en las secciones destacadas.
+            </small>
           </span>
         </label>
 
         <label class="check">
-          <input type="checkbox" v-model="form.is_published"/>
+          <input
+            type="checkbox"
+            v-model="form.is_published"
+          />
+
           <span>
             <strong>Proyecto publicado</strong>
-            <small>Si está activado, será visible para los visitantes.</small>
+            <small>
+              Si está activado, será visible para los visitantes.
+            </small>
           </span>
         </label>
       </section>
 
-      <p v-if="error" class="feedback error">{{ error }}</p>
-      <p v-if="success" class="feedback success">{{ success }}</p>
+      <!-- MENSAJES -->
+      <p
+        v-if="error"
+        class="feedback error"
+      >
+        {{ error }}
+      </p>
 
+      <p
+        v-if="success"
+        class="feedback success"
+      >
+        {{ success }}
+      </p>
+
+      <!-- ACCIONES -->
       <div class="actions">
         <button
           type="button"
@@ -248,53 +382,93 @@
           Cancelar
         </button>
 
-        <button type="submit" class="save-button" :disabled="saving">
+        <button
+          type="submit"
+          class="save-button"
+          :disabled="saving"
+        >
           {{ saving ? 'Guardando...' : 'Guardar cambios →' }}
         </button>
       </div>
+
     </form>
 
-    <div v-else class="message error">
+    <div
+      v-else
+      class="message error"
+    >
       {{ loadError }}
-      <button class="back-button" @click="router.push('/admin/projects')">
+
+      <button
+        class="back-button"
+        @click="router.push('/admin/projects')"
+      >
         Volver a proyectos
       </button>
     </div>
+
   </main>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, onUnmounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import {
+  ref,
+  reactive,
+  onMounted,
+  onUnmounted
+} from 'vue'
+
+import {
+  useRoute,
+  useRouter
+} from 'vue-router'
+
 import { supabase } from '../lib/supabase'
+
 import ProjectContentEditor from '../components/project-builder/ProjectContentEditor.vue'
 import ProjectContentRenderer from '../components/project-builder/ProjectContentRenderer.vue'
+
+// --------------------------------------------------
+// CONFIGURACIÓN
+// --------------------------------------------------
 
 const route = useRoute()
 const router = useRouter()
 
 const ADMIN_UID = '1ca7cbcb-f56c-4dce-8afa-2fdb87811ca5'
 
+// --------------------------------------------------
+// ESTADOS
+// --------------------------------------------------
+
 const loading = ref(true)
 const loadingCategories = ref(true)
 const saving = ref(false)
+
 const error = ref('')
 const success = ref('')
 const loadError = ref('')
 
 const categories = ref([])
 const toolsInput = ref('')
+
 const coverFile = ref(null)
 const coverPreview = ref('')
+
 const newImages = ref([])
 const previews = ref([])
 const removedImages = ref([])
+
 const oldCoverUrl = ref('')
 
 const contentBlocks = ref({
   version: 1,
   blocks: []
 })
+
+// --------------------------------------------------
+// FORMULARIO
+// --------------------------------------------------
 
 const form = reactive({
   title: '',
@@ -313,122 +487,230 @@ const form = reactive({
   featured: false
 })
 
-async function checkAdmin() {
-  const { data: { user }, error: authError } =
-    await supabase.auth.getUser()
+// --------------------------------------------------
+// NORMALIZACIÓN DE TEXTO
+// --------------------------------------------------
 
-  if (authError || !user || user.id !== ADMIN_UID) {
+function cleanText(value) {
+  return String(value ?? '').trim()
+}
+
+function cleanArray(value) {
+  return Array.isArray(value)
+    ? value.filter(Boolean)
+    : []
+}
+
+// --------------------------------------------------
+// AUTORIZACIÓN
+// --------------------------------------------------
+
+async function checkAdmin() {
+  const {
+    data: { user },
+    error: authError
+  } = await supabase.auth.getUser()
+
+  if (
+    authError ||
+    !user ||
+    user.id !== ADMIN_UID
+  ) {
     await supabase.auth.signOut()
     await router.replace('/login')
+
     return false
   }
 
   return true
 }
 
+// --------------------------------------------------
+// CATEGORÍAS
+// --------------------------------------------------
+
 async function loadCategories() {
   try {
     const { data, error } = await supabase
       .from('categories')
-      .select('id,name,slug')
-      .order('name', { ascending: true })
+      .select('id, name, slug')
+      .order('name', {
+        ascending: true
+      })
 
     if (error) throw error
+
     categories.value = data || []
+
   } catch (err) {
-    console.error('Error cargando categorías:', err)
+    console.error(
+      'Error cargando categorías:',
+      err
+    )
   } finally {
     loadingCategories.value = false
   }
 }
 
+// --------------------------------------------------
+// CARGAR PROYECTO
+// --------------------------------------------------
+
 async function loadProject() {
   if (!await checkAdmin()) return
 
   try {
-    const { data, error } = await supabase
+    const { data, error: queryError } = await supabase
       .from('projects')
       .select('*')
       .eq('id', route.params.id)
       .single()
 
-    if (error) throw error
+    if (queryError) throw queryError
 
-    Object.assign(form, data)
+    // Información general.
+    Object.assign(form, {
+      title: cleanText(data.title),
+      slug: cleanText(data.slug),
+      short_description: cleanText(data.short_description),
+      description: cleanText(data.description),
+      category: cleanText(data.category),
+      role: cleanText(data.role),
+      project_year: data.project_year ?? null,
+      tools: cleanArray(data.tools),
+      cover_image_url: cleanText(data.cover_image_url),
+      gallery_urls: cleanArray(data.gallery_urls),
+      video_url: cleanText(data.video_url),
+      project_url: cleanText(data.project_url),
+      is_published: Boolean(data.is_published),
+      featured: Boolean(data.featured)
+    })
 
-    form.gallery_urls = Array.isArray(data.gallery_urls)
-      ? [...data.gallery_urls]
-      : []
-
-    form.tools = Array.isArray(data.tools) ? data.tools : []
     toolsInput.value = form.tools.join(', ')
-    oldCoverUrl.value = data.cover_image_url || ''
+
+    oldCoverUrl.value = form.cover_image_url
+
+    // Recuperar los bloques narrativos.
+    const savedContent = data.content_blocks
 
     contentBlocks.value =
-      data.content_blocks &&
-      Array.isArray(data.content_blocks.blocks)
-        ? JSON.parse(JSON.stringify(data.content_blocks))
-        : { version: 1, blocks: [] }
+      savedContent &&
+      typeof savedContent === 'object' &&
+      Array.isArray(savedContent.blocks)
+        ? JSON.parse(JSON.stringify(savedContent))
+        : {
+            version: 1,
+            blocks: []
+          }
 
   } catch (err) {
-    console.error('Error cargando proyecto:', err)
-    loadError.value = 'No fue posible cargar el proyecto: ' + err.message
+    console.error(
+      'Error cargando proyecto:',
+      err
+    )
+
+    loadError.value =
+      'No fue posible cargar el proyecto: ' +
+      (err.message || 'Error desconocido.')
+
   } finally {
     loading.value = false
   }
 }
 
+// --------------------------------------------------
+// VALIDACIÓN DE IMÁGENES
+// --------------------------------------------------
+
 function validImage(file) {
-  return [
+  const allowed = [
     'image/jpeg',
     'image/png',
     'image/webp',
     'image/gif'
-  ].includes(file.type) && file.size <= 10 * 1024 * 1024
+  ]
+
+  return (
+    file &&
+    allowed.includes(file.type) &&
+    file.size <= 10 * 1024 * 1024
+  )
 }
+
+// --------------------------------------------------
+// PORTADA
+// --------------------------------------------------
 
 function selectCover(event) {
   const file = event.target.files?.[0]
+
   if (!file) return
 
   if (!validImage(file)) {
-    error.value = 'La imagen debe ser válida y pesar máximo 10 MB.'
+    error.value =
+      'La imagen debe ser válida y pesar máximo 10 MB.'
+
     event.target.value = ''
     return
   }
 
-  if (coverPreview.value) URL.revokeObjectURL(coverPreview.value)
+  if (coverPreview.value) {
+    URL.revokeObjectURL(coverPreview.value)
+  }
 
   coverFile.value = file
+
   coverPreview.value = URL.createObjectURL(file)
+
   error.value = ''
   event.target.value = ''
 }
 
 function removeCover() {
-  if (coverPreview.value) URL.revokeObjectURL(coverPreview.value)
+  if (coverPreview.value) {
+    URL.revokeObjectURL(coverPreview.value)
+  }
+
   coverFile.value = null
   coverPreview.value = ''
 }
 
+// --------------------------------------------------
+// GALERÍA TRADICIONAL
+// --------------------------------------------------
+
 function selectGallery(event) {
-  const files = Array.from(event.target.files || [])
+  const files = Array.from(
+    event.target.files || []
+  )
 
   if (files.some(file => !validImage(file))) {
-    error.value = 'Las imágenes deben tener un formato válido y pesar máximo 10 MB.'
+    error.value =
+      'Las imágenes deben tener un formato válido y pesar máximo 10 MB.'
+
     event.target.value = ''
     return
   }
 
-  if (form.gallery_urls.length + newImages.value.length + files.length > 20) {
-    error.value = 'El máximo de imágenes de galería es 20.'
+  const total =
+    form.gallery_urls.length +
+    newImages.value.length +
+    files.length
+
+  if (total > 20) {
+    error.value =
+      'El máximo de imágenes de galería es 20.'
+
     event.target.value = ''
     return
   }
 
   files.forEach(file => {
     newImages.value.push(file)
-    previews.value.push(URL.createObjectURL(file))
+
+    previews.value.push(
+      URL.createObjectURL(file)
+    )
   })
 
   error.value = ''
@@ -437,14 +719,26 @@ function selectGallery(event) {
 
 function removeExistingImage(index) {
   const url = form.gallery_urls.splice(index, 1)[0]
-  removedImages.value.push(url)
+
+  if (url) {
+    removedImages.value.push(url)
+  }
 }
 
 function removeNewImage(index) {
-  URL.revokeObjectURL(previews.value[index])
+  const preview = previews.value[index]
+
+  if (preview) {
+    URL.revokeObjectURL(preview)
+  }
+
   previews.value.splice(index, 1)
   newImages.value.splice(index, 1)
 }
+
+// --------------------------------------------------
+// SUPABASE STORAGE
+// --------------------------------------------------
 
 function storagePath(url) {
   if (!url) return null
@@ -452,34 +746,53 @@ function storagePath(url) {
   const marker = '/project-images/'
   const index = url.indexOf(marker)
 
-  return index < 0
-    ? null
-    : url.slice(index + marker.length).split('?')[0]
+  if (index < 0) return null
+
+  return url
+    .slice(index + marker.length)
+    .split('?')[0]
 }
 
 async function uploadImage(file, folder) {
-  const extension = file.name.split('.').pop().toLowerCase()
-  const path = `${route.params.id}/${folder}/${crypto.randomUUID()}.${extension}`
+  const extension = file.name
+    .split('.')
+    .pop()
+    .toLowerCase()
 
-  const { error } = await supabase.storage
+  const path = [
+    route.params.id,
+    folder,
+    `${crypto.randomUUID()}.${extension}`
+  ].join('/')
+
+  const { error: uploadError } = await supabase.storage
     .from('project-images')
     .upload(path, file, {
       contentType: file.type,
       upsert: false
     })
 
-  if (error) throw error
+  if (uploadError) {
+    throw uploadError
+  }
 
   return supabase.storage
     .from('project-images')
-    .getPublicUrl(path).data.publicUrl
+    .getPublicUrl(path)
+    .data.publicUrl
 }
+
+// --------------------------------------------------
+// GUARDAR CAMBIOS
+// --------------------------------------------------
 
 async function saveChanges() {
   error.value = ''
   success.value = ''
 
-  if (!form.title.trim()) {
+  const title = cleanText(form.title)
+
+  if (!title) {
     error.value = 'El título es obligatorio.'
     return
   }
@@ -487,67 +800,116 @@ async function saveChanges() {
   if (!await checkAdmin()) return
 
   saving.value = true
+
   const uploadedUrls = []
 
   try {
-    let coverUrl = form.cover_image_url
+    // PORTADA
+    let coverUrl = form.cover_image_url || null
 
     if (coverFile.value) {
-      coverUrl = await uploadImage(coverFile.value, 'cover')
+      coverUrl = await uploadImage(
+        coverFile.value,
+        'cover'
+      )
+
       uploadedUrls.push(coverUrl)
     }
 
+    // GALERÍA
     const addedGallery = []
 
     for (const file of newImages.value) {
-      const url = await uploadImage(file, 'gallery')
+      const url = await uploadImage(
+        file,
+        'gallery'
+      )
+
       addedGallery.push(url)
       uploadedUrls.push(url)
     }
 
+    // HERRAMIENTAS
+    const tools = cleanText(toolsInput.value)
+      .split(',')
+      .map(item => cleanText(item))
+      .filter(Boolean)
+
+    // CONTENIDO NARRATIVO
+    const normalizedBlocks = {
+      version: 1,
+      blocks: Array.isArray(contentBlocks.value.blocks)
+        ? contentBlocks.value.blocks
+        : []
+    }
+
+    // DATOS DEL PROYECTO
     const projectData = {
-      title: form.title.trim(),
-      slug: form.slug,
-      short_description: form.short_description.trim() || null,
-      description: form.description.trim() || null,
-      category: form.category || null,
-      role: form.role.trim() || null,
-      project_year: form.project_year || null,
-      tools: toolsInput.value
-        .split(',')
-        .map(item => item.trim())
-        .filter(Boolean),
+      title,
+
+      slug: cleanText(form.slug),
+
+      short_description:
+        cleanText(form.short_description) || null,
+
+      description:
+        cleanText(form.description) || null,
+
+      category:
+        cleanText(form.category) || null,
+
+      role:
+        cleanText(form.role) || null,
+
+      project_year:
+        form.project_year || null,
+
+      tools,
+
       cover_image_url: coverUrl,
-      gallery_urls: [...form.gallery_urls, ...addedGallery],
-      video_url: form.video_url.trim() || null,
-      project_url: form.project_url.trim() || null,
 
-      // Guardar la presentación narrativa.
-      content_blocks: {
-        version: 1,
-        blocks: contentBlocks.value.blocks
-      },
+      gallery_urls: [
+        ...cleanArray(form.gallery_urls),
+        ...addedGallery
+      ],
 
-      is_published: form.is_published,
-      featured: form.featured,
+      video_url:
+        cleanText(form.video_url) || null,
+
+      project_url:
+        cleanText(form.project_url) || null,
+
+      content_blocks: normalizedBlocks,
+
+      is_published: Boolean(form.is_published),
+
+      featured: Boolean(form.featured),
+
       updated_at: new Date().toISOString()
     }
 
+    // ACTUALIZAR SUPABASE
     const { error: updateError } = await supabase
       .from('projects')
       .update(projectData)
       .eq('id', route.params.id)
 
-    if (updateError) throw updateError
+    if (updateError) {
+      throw updateError
+    }
 
-    // Eliminar imágenes tradicionales retiradas.
-    const oldFiles = [...removedImages.value]
+    // LIMPIAR IMÁGENES TRADICIONALES RETIRADAS.
+    const oldFiles = [
+      ...removedImages.value
+    ]
 
     if (coverFile.value && oldCoverUrl.value) {
       oldFiles.push(oldCoverUrl.value)
     }
 
-    const paths = oldFiles.map(storagePath).filter(Boolean)
+    const paths = oldFiles
+      .map(storagePath)
+      .filter(Boolean)
 
     if (paths.length) {
       const { error: cleanupError } = await supabase.storage
@@ -555,31 +917,78 @@ async function saveChanges() {
         .remove(paths)
 
       if (cleanupError) {
-        console.error('Error eliminando archivos antiguos:', cleanupError)
+        console.error(
+          'No se pudieron eliminar algunos archivos antiguos:',
+          cleanupError
+        )
       }
     }
 
-    await router.push('/admin/projects')
+    success.value = '¡Proyecto actualizado correctamente!'
 
+    // Actualizar referencias locales.
+    form.cover_image_url = coverUrl || ''
+    form.gallery_urls = projectData.gallery_urls
+
+    oldCoverUrl.value = coverUrl || ''
+
+    coverFile.value = null
+    newImages.value = []
+    removedImages.value = []
+
+    // Liberar previsualizaciones locales.
+    if (coverPreview.value) {
+      URL.revokeObjectURL(coverPreview.value)
+    }
+
+    coverPreview.value = ''
+
+    previews.value.forEach(url => {
+      URL.revokeObjectURL(url)
+    })
+
+    previews.value = []
+
+    // Dar tiempo para leer el mensaje de éxito.
+    // No abandonar inmediatamente el formulario.
+    
   } catch (err) {
-    console.error('Error actualizando proyecto:', err)
+    console.error(
+      'Error actualizando proyecto:',
+      err
+    )
 
-    error.value = err.message || 'No fue posible actualizar el proyecto.'
+    error.value =
+      err.message ||
+      'No fue posible actualizar el proyecto.'
 
-    // Si falla el guardado, retirar solamente las imágenes nuevas subidas
-    // desde este formulario. Los bloques existentes permanecen intactos.
-    const paths = uploadedUrls.map(storagePath).filter(Boolean)
+    // Retirar únicamente los archivos nuevos
+    // subidos por esta operación si falla el guardado.
+    const paths = uploadedUrls
+      .map(storagePath)
+      .filter(Boolean)
 
     if (paths.length) {
-      await supabase.storage
+      const { error: cleanupError } = await supabase.storage
         .from('project-images')
         .remove(paths)
+
+      if (cleanupError) {
+        console.error(
+          'Error limpiando archivos nuevos:',
+          cleanupError
+        )
+      }
     }
 
   } finally {
     saving.value = false
   }
 }
+
+// --------------------------------------------------
+// INICIALIZACIÓN
+// --------------------------------------------------
 
 onMounted(async () => {
   await Promise.all([
@@ -588,9 +997,18 @@ onMounted(async () => {
   ])
 })
 
+// --------------------------------------------------
+// LIMPIEZA LOCAL
+// --------------------------------------------------
+
 onUnmounted(() => {
-  if (coverPreview.value) URL.revokeObjectURL(coverPreview.value)
-  previews.value.forEach(url => URL.revokeObjectURL(url))
+  if (coverPreview.value) {
+    URL.revokeObjectURL(coverPreview.value)
+  }
+
+  previews.value.forEach(url => {
+    URL.revokeObjectURL(url)
+  })
 })
 </script>
 
@@ -653,6 +1071,7 @@ h1 {
   height: 37px;
   display: grid;
   place-items: center;
+  flex-shrink: 0;
   border-radius: 7px;
   background: #203b40;
   color: #35c6d8;
@@ -674,6 +1093,10 @@ h1 {
   flex-direction: column;
   gap: 9px;
   margin-bottom: 20px;
+}
+
+.field:last-child {
+  margin-bottom: 0;
 }
 
 label {
@@ -874,6 +1297,7 @@ textarea {
   padding: 13px;
   border-radius: 6px;
   font-size: 12px;
+  line-height: 1.6;
 }
 
 .error {
@@ -918,9 +1342,10 @@ textarea {
 .empty-preview {
   color: #929397;
   font-size: 12px;
+  margin-top: 20px;
 }
 
-@media(max-width:650px) {
+@media(max-width: 650px) {
   .editor-page {
     padding: 20px;
   }
