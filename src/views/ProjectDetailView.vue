@@ -1,87 +1,55 @@
-
 <template>
   <main class="detail-page">
-
-    <!-- NAVEGACIÓN -->
     <nav class="detail-nav">
       <RouterLink to="/" class="brand">
         <span class="brand-mark">J.</span>
         <span>PORTFOLIO</span>
       </RouterLink>
-
-      <RouterLink to="/#proyectos" class="back-link">
-        ← Volver a proyectos
-      </RouterLink>
+      <RouterLink to="/#proyectos" class="back-link">← Volver a proyectos</RouterLink>
     </nav>
 
-    <!-- ESTADOS -->
-    <div v-if="loading" class="state-message">
-      Cargando proyecto...
-    </div>
+    <div v-if="loading" class="state-message">Cargando proyecto...</div>
 
     <div v-else-if="error" class="state-message">
       <h2>Proyecto no disponible</h2>
       <p>{{ error }}</p>
-      <RouterLink to="/" class="back-button">
-        Volver al portafolio
-      </RouterLink>
+      <RouterLink to="/" class="back-button">Volver al portafolio</RouterLink>
     </div>
 
     <template v-else-if="project">
-
-      <!-- PORTADA -->
-      <header class="project-hero">
+      <header class="project-hero" :class="{ 'hero-no-cover': !project.cover_image_url }">
         <div class="hero-content">
-          <span class="eyebrow">
-            {{ project.category || 'PROYECTO' }}
-          </span>
-
           <h1>{{ project.title }}</h1>
-
-          <p>
-            {{ project.short_description || project.description }}
+          <p
+            v-if="displayDescription"
+            :style="{ textAlign: aboutAlignment }"
+          >
+            {{ displayDescription }}
           </p>
-
-          <div class="project-meta">
-            <span v-if="project.project_year">
-              {{ project.project_year }}
-            </span>
-
-            <span v-if="project.role">
-              {{ project.role }}
-            </span>
+          <div v-if="project.project_year || project.role" class="project-meta">
+            <span v-if="project.project_year">{{ project.project_year }}</span>
+            <span v-if="project.role">{{ project.role }}</span>
           </div>
         </div>
 
-        <div class="hero-cover">
-          <img
-            v-if="project.cover_image_url"
-            :src="project.cover_image_url"
-            :alt="project.title"
-          />
+        <div v-if="project.cover_image_url" class="hero-cover">
+          <img :src="project.cover_image_url" :alt="project.title">
         </div>
       </header>
 
-      <!-- INFORMACIÓN DEL PROYECTO -->
-      <section class="project-content">
-
-        <div class="description-section">
+      <section v-if="hasOverview" class="project-content">
+        <div v-if="displayLongDescription" class="description-section">
           <span class="eyebrow">SOBRE EL PROYECTO</span>
-
           <h2>Una mirada al proceso<span>.</span></h2>
-
-          <p class="description">
-            {{ project.description || project.short_description }}
+          <p class="description" :style="{ textAlign: aboutAlignment }">
+            {{ displayLongDescription }}
           </p>
         </div>
 
-        <aside class="project-information">
-
-          <div v-if="project.category" class="info-item">
-            <span>CATEGORÍA</span>
-            <strong>{{ project.category }}</strong>
-          </div>
-
+        <aside
+          v-if="project.role || project.project_year || project.tools.length || project.project_url"
+          class="project-information"
+        >
           <div v-if="project.role" class="info-item">
             <span>MI PARTICIPACIÓN</span>
             <strong>{{ project.role }}</strong>
@@ -92,105 +60,71 @@
             <strong>{{ project.project_year }}</strong>
           </div>
 
-          <div v-if="project.tools?.length" class="info-item">
+          <div v-if="project.tools.length" class="info-item">
             <span>HERRAMIENTAS</span>
-
             <div class="tools">
-              <span
-                v-for="tool in project.tools"
-                :key="tool"
-              >
-                {{ tool }}
-              </span>
+              <span v-for="tool in project.tools" :key="tool">{{ tool }}</span>
             </div>
           </div>
 
           <a
-            v-if="project.project_url"
-            :href="project.project_url"
+            v-if="safeExternalUrl"
+            :href="safeExternalUrl"
             target="_blank"
             rel="noopener noreferrer"
             class="external-link"
           >
             Ver proyecto externo ↗
           </a>
-
         </aside>
       </section>
 
-      <!-- NUEVA PRESENTACIÓN DINÁMICA -->
-      <section
-        v-if="hasContentBlocks"
-        class="dynamic-content-section"
-      >
-        <div class="dynamic-content-header">
-          <span class="eyebrow">DESARROLLO DEL PROYECTO</span>
-          <h2>Explora el proceso<span>.</span></h2>
-        </div>
-
-        <ProjectContentRenderer
-          :model-value="project.content_blocks"
-        />
+      <section v-if="hasContentBlocks" class="dynamic-content-section">
+        <ProjectContentRenderer :model-value="project.content_blocks" />
       </section>
 
-      <!-- CONTENIDO ANTIGUO: GALERÍA -->
-      <section
-        v-if="!hasContentBlocks && project.gallery_urls?.length"
-        class="gallery-section"
-      >
+      <section v-if="!hasContentBlocks && project.gallery_urls.length" class="gallery-section">
         <div class="section-heading">
           <span class="eyebrow">GALERÍA</span>
           <h2>Detalles del proyecto<span>.</span></h2>
         </div>
-
         <div class="gallery">
           <img
-            v-for="(image, index) in project.gallery_urls"
+            v-for="(image,index) in project.gallery_urls"
             :key="image"
             :src="image"
-            :alt="`${project.title} - imagen ${index + 1}`"
+            :alt="`${project.title} - imagen ${index+1}`"
             loading="lazy"
-          />
+          >
         </div>
       </section>
 
-      <!-- CONTENIDO ANTIGUO: VIDEO -->
-      <section
-        v-if="!hasContentBlocks && safeVideoUrl"
-        class="video-section"
-      >
-        <span class="eyebrow">VIDEO</span>
+      <section v-if="!hasContentBlocks && legacyVideo" class="video-section">
         <h2>En movimiento<span>.</span></h2>
-
         <div class="video-container">
           <iframe
-            :src="safeVideoUrl"
+            v-if="legacyVideo.type === 'embed'"
+            :src="legacyVideo.url"
             title="Video del proyecto"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowfullscreen
           ></iframe>
+          <video v-else :src="legacyVideo.url" controls playsinline preload="metadata"></video>
         </div>
       </section>
 
-      <!-- CIERRE -->
       <section class="detail-contact">
         <span class="eyebrow">FIN DEL PROYECTO</span>
-
         <h2>Gracias por explorar mi trabajo.</h2>
-
         <RouterLink to="/#proyectos" class="back-button">
           ← Explorar más proyectos
         </RouterLink>
       </section>
-
     </template>
 
-    <!-- FOOTER -->
     <footer class="footer">
       <span>J. PORTFOLIO © 2026</span>
       <span>DISEÑADO Y DESARROLLADO CON CURIOSIDAD.</span>
     </footer>
-
   </main>
 </template>
 
@@ -201,62 +135,116 @@ import { supabase } from '../lib/supabase'
 import ProjectContentRenderer from '../components/project-builder/ProjectContentRenderer.vue'
 
 const route = useRoute()
-
 const project = ref(null)
 const loading = ref(true)
 const error = ref('')
 
-// Comprueba si existen bloques con contenido.
-const hasContentBlocks = computed(() => {
-  const blocks = project.value?.content_blocks?.blocks
+const displayDescription = computed(() =>
+  cleanText(project.value?.short_description) ||
+  cleanText(project.value?.description)
+)
 
-  return Array.isArray(blocks) && blocks.length > 0
+const displayLongDescription = computed(() =>
+  cleanText(project.value?.description)
+)
+
+const aboutAlignment = computed(() => {
+  const value = project.value?.content_blocks?.aboutAlignment
+  return ['left', 'center', 'right', 'justify'].includes(value)
+    ? value
+    : 'justify'
 })
 
-// Compatibilidad con videos antiguos.
-const safeVideoUrl = computed(() => {
-  const value = project.value?.video_url
+const hasContentBlocks = computed(() =>
+  Array.isArray(project.value?.content_blocks?.blocks) &&
+  project.value.content_blocks.blocks.length > 0
+)
 
-  if (!value) return ''
+const hasOverview = computed(() =>
+  Boolean(
+    displayLongDescription.value ||
+    project.value?.role ||
+    project.value?.project_year ||
+    project.value?.tools?.length ||
+    project.value?.project_url
+  )
+)
+
+const safeExternalUrl = computed(() =>
+  safeUrl(project.value?.project_url)
+)
+
+const legacyVideo = computed(() =>
+  videoSource(project.value?.video_url)
+)
+
+function cleanText(value) {
+  return String(value ?? '').trim()
+}
+
+function safeUrl(value) {
+  if (!cleanText(value)) return ''
 
   try {
     const url = new URL(value)
-
-    if (url.hostname === 'youtu.be') {
-      const id = url.pathname.slice(1)
-
-      return id
-        ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`
-        : ''
-    }
-
-    if (
-      url.hostname === 'www.youtube.com' ||
-      url.hostname === 'youtube.com'
-    ) {
-      const id = url.searchParams.get('v')
-
-      return id
-        ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`
-        : ''
-    }
-
-    if (
-      url.hostname === 'vimeo.com' ||
-      url.hostname === 'www.vimeo.com'
-    ) {
-      const id = url.pathname.split('/').filter(Boolean)[0]
-
-      return /^\d+$/.test(id)
-        ? `https://player.vimeo.com/video/${id}`
-        : ''
-    }
-
-    return ''
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : ''
   } catch {
     return ''
   }
-})
+}
+
+function videoSource(value) {
+  const safe = safeUrl(value)
+  if (!safe) return null
+
+  try {
+    const url = new URL(safe)
+
+    if (['youtu.be', 'www.youtu.be'].includes(url.hostname)) {
+      const id = url.pathname.split('/').filter(Boolean)[0]
+      return id
+        ? {
+            type: 'embed',
+            url: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`
+          }
+        : null
+    }
+
+    if (['youtube.com', 'www.youtube.com'].includes(url.hostname)) {
+      const id = url.searchParams.get('v')
+
+      if (id) {
+        return {
+          type: 'embed',
+          url: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`
+        }
+      }
+
+      if (url.pathname.startsWith('/embed/')) {
+        return { type: 'embed', url: safe }
+      }
+    }
+
+    if (['vimeo.com', 'www.vimeo.com'].includes(url.hostname)) {
+      const id = url.pathname.split('/').filter(Boolean)[0]
+
+      return /^\d+$/.test(id)
+        ? {
+            type: 'embed',
+            url: `https://player.vimeo.com/video/${id}`
+          }
+        : null
+    }
+
+    if (/\.(mp4|webm|ogg)$/i.test(url.pathname)) {
+      return { type: 'file', url: safe }
+    }
+
+    return null
+  } catch {
+    return null
+  }
+}
 
 async function loadProject() {
   loading.value = true
@@ -264,7 +252,10 @@ async function loadProject() {
   project.value = null
 
   try {
-    const { data, error: queryError } = await supabase
+    const {
+      data,
+      error: queryError
+    } = await supabase
       .from('projects')
       .select('*')
       .eq('slug', route.params.slug)
@@ -281,10 +272,10 @@ async function loadProject() {
     project.value = {
       ...data,
       gallery_urls: Array.isArray(data.gallery_urls)
-        ? data.gallery_urls
+        ? data.gallery_urls.filter(Boolean)
         : [],
       tools: Array.isArray(data.tools)
-        ? data.tools
+        ? data.tools.map(cleanText).filter(Boolean)
         : [],
       content_blocks:
         data.content_blocks &&
@@ -293,7 +284,6 @@ async function loadProject() {
           ? data.content_blocks
           : { version: 1, blocks: [] }
     }
-
   } catch (err) {
     console.error('Error cargando proyecto:', err)
     error.value = 'No fue posible cargar el proyecto.'
@@ -303,12 +293,7 @@ async function loadProject() {
 }
 
 onMounted(loadProject)
-
-// Permite navegar entre proyectos sin reutilizar datos anteriores.
-watch(
-  () => route.params.slug,
-  () => loadProject()
-)
+watch(() => route.params.slug, loadProject)
 </script>
 
 <style scoped>
@@ -320,7 +305,7 @@ watch(
 }
 
 .detail-nav {
-  height: 80px;
+  min-height: 80px;
   padding: 0 8%;
   display: flex;
   align-items: center;
@@ -360,25 +345,20 @@ watch(
   color: #35c6d8;
 }
 
-/* PORTADA */
-
 .project-hero {
   padding: 90px 10%;
   display: grid;
-  grid-template-columns: 0.9fr 1.1fr;
+  grid-template-columns: .9fr 1.1fr;
   gap: 55px;
   align-items: center;
 }
 
-.eyebrow {
-  color: #35c6d8;
-  font-size: 10px;
-  font-weight: bold;
-  letter-spacing: 3px;
+.project-hero.hero-no-cover {
+  grid-template-columns: 1fr;
 }
 
 .hero-content h1 {
-  margin: 23px 0;
+  margin: 0 0 23px;
   font-size: clamp(38px, 5vw, 65px);
   line-height: 1.1;
   letter-spacing: -2px;
@@ -388,6 +368,7 @@ watch(
   color: #929397;
   font-size: 14px;
   line-height: 1.8;
+  white-space: pre-line;
 }
 
 .project-meta {
@@ -412,20 +393,17 @@ watch(
   object-fit: cover;
 }
 
-/* INFORMACIÓN */
-
 .project-content {
   display: grid;
-  grid-template-columns: 1fr 300px;
-  gap: 90px;
-  padding: 90px 12%;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 70px;
+  padding: 80px 12%;
   background: #18191c;
 }
 
 .description-section h2,
 .section-heading h2,
-.video-section h2,
-.dynamic-content-header h2 {
+.video-section h2 {
   margin: 20px 0;
   font-size: 32px;
   letter-spacing: -1px;
@@ -433,8 +411,7 @@ watch(
 
 .description-section h2 span,
 .section-heading h2 span,
-.video-section h2 span,
-.dynamic-content-header h2 span {
+.video-section h2 span {
   color: #35c6d8;
 }
 
@@ -443,6 +420,8 @@ watch(
   font-size: 14px;
   line-height: 2;
   white-space: pre-line;
+  text-justify: inter-word;
+  overflow-wrap: anywhere;
 }
 
 .project-information {
@@ -489,27 +468,14 @@ watch(
   text-decoration: none;
 }
 
-/* NUEVA PRESENTACIÓN */
-
 .dynamic-content-section {
-  padding: 100px 10%;
+  padding: 65px 10%;
   background: #111214;
 }
 
-.dynamic-content-header {
-  max-width: 850px;
-  margin: 0 auto 55px;
-}
-
-.dynamic-content-header h2 {
-  font-size: clamp(30px, 4vw, 42px);
-}
-
-/* GALERÍA ANTIGUA */
-
 .gallery-section,
 .video-section {
-  padding: 100px 10%;
+  padding: 90px 10%;
 }
 
 .section-heading {
@@ -531,8 +497,6 @@ watch(
   border-radius: 7px;
 }
 
-/* VIDEO ANTIGUO */
-
 .video-section {
   background: #18191c;
 }
@@ -546,15 +510,14 @@ watch(
   overflow: hidden;
 }
 
-.video-container iframe {
+.video-container iframe,
+.video-container video {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   border: 0;
 }
-
-/* CIERRE */
 
 .detail-contact {
   padding: 110px 20px;
@@ -581,8 +544,6 @@ watch(
   background: #83e5ed;
 }
 
-/* ESTADOS */
-
 .state-message {
   min-height: 65vh;
   display: flex;
@@ -599,8 +560,6 @@ watch(
   color: white;
 }
 
-/* FOOTER */
-
 .footer {
   display: flex;
   justify-content: space-between;
@@ -613,9 +572,7 @@ watch(
   letter-spacing: 1px;
 }
 
-/* RESPONSIVE */
-
-@media(max-width: 750px) {
+@media(max-width:750px) {
   .project-hero,
   .project-content {
     grid-template-columns: 1fr;
@@ -635,11 +592,7 @@ watch(
   .gallery-section,
   .video-section,
   .dynamic-content-section {
-    padding: 65px 7%;
-  }
-
-  .dynamic-content-header {
-    margin-bottom: 35px;
+    padding: 55px 7%;
   }
 
   .detail-contact h2 {
@@ -651,7 +604,7 @@ watch(
   }
 }
 
-@media(max-width: 450px) {
+@media(max-width:450px) {
   .detail-nav {
     padding: 0 5%;
   }

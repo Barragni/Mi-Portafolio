@@ -1,48 +1,56 @@
 
 <template>
-  <article class="content-renderer">
-
+  <article v-if="visibleBlocks.length" class="content-renderer">
     <section
-      v-for="block in validBlocks"
+      v-for="block in visibleBlocks"
       :key="block.id"
       class="content-block"
       :class="`block-${block.type}`"
     >
+      <!-- ENLACES SUPERIORES -->
+      <div
+        v-if="block.data.linkPosition === 'top' && validLinks(block.data.links).length"
+        class="block-links block-links-top"
+      >
+        <a
+          v-for="link in validLinks(block.data.links)"
+          :key="link.id"
+          :href="safeLink(link.url)"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {{ link.label }} <span>↗</span>
+        </a>
+      </div>
 
       <!-- TEXTO -->
       <template v-if="block.type === 'text'">
-        <div class="text-content">
-          <h2 v-if="block.data.heading">
-            {{ block.data.heading }}
-          </h2>
+        <h2 v-if="enabled(block, 'heading') && text(block.data.heading)">
+          {{ block.data.heading }}
+        </h2>
 
-          <h3 v-if="block.data.subtitle">
-            {{ block.data.subtitle }}
-          </h3>
+        <h3 v-if="enabled(block, 'subtitle') && text(block.data.subtitle)">
+          {{ block.data.subtitle }}
+        </h3>
 
-          <p
-            v-for="(paragraph, index) in paragraphs(block.data.body)"
-            :key="index"
-          >
-            {{ paragraph }}
-          </p>
-        </div>
+        <p
+          v-for="(paragraph, index) in (enabled(block, 'body') ? paragraphs(block.data.body) : [])"
+          :key="index"
+        >
+          {{ paragraph }}
+        </p>
       </template>
 
       <!-- IMAGEN -->
       <template v-else-if="block.type === 'image'">
-        <figure
-          v-if="block.data.url"
-          class="single-image"
-          :class="`image-${block.data.width || 'full'}`"
-        >
+        <figure v-if="enabled(block, 'url') && text(block.data.url)" class="image-layout">
           <img
             :src="block.data.url"
             :alt="block.data.alt || block.data.caption || ''"
             loading="lazy"
           />
 
-          <figcaption v-if="block.data.caption">
+          <figcaption v-if="enabled(block, 'caption') && text(block.data.caption)">
             {{ block.data.caption }}
           </figcaption>
         </figure>
@@ -50,13 +58,9 @@
 
       <!-- GALERÍA -->
       <template v-else-if="block.type === 'gallery'">
-        <div
-          v-if="block.data.images?.length"
-          class="gallery"
-          :class="`gallery-${block.data.layout || 'grid'}`"
-        >
+        <div class="gallery" :class="`gallery-${block.data.layout || 'grid'}`">
           <figure
-            v-for="image in block.data.images"
+            v-for="image in (enabled(block, 'images') ? galleryImages(block.data.images) : [])"
             :key="image.id || image.url"
           >
             <img
@@ -65,106 +69,134 @@
               loading="lazy"
             />
 
-            <figcaption v-if="image.caption">
+            <figcaption v-if="text(image.caption)">
               {{ image.caption }}
             </figcaption>
           </figure>
         </div>
       </template>
 
-      <!-- VIDEO CON TÍTULO -->
+      <!-- VIDEO -->
       <template v-else-if="block.type === 'video'">
-        <div
-          v-if="videoSource(block.data.url)"
-          class="video-block"
-        >
-          <header
-            v-if="block.data.heading"
-            class="video-heading"
-          >
-            <h2>{{ block.data.heading }}</h2>
-          </header>
+        <h2 v-if="enabled(block, 'heading') && text(block.data.heading)" class="video-title">
+          {{ block.data.heading }}
+        </h2>
 
-          <div class="video-wrapper">
-            <iframe
-              v-if="videoSource(block.data.url).type === 'embed'"
-              :src="videoSource(block.data.url).url"
-              :title="block.data.heading || 'Video del proyecto'"
-              loading="lazy"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              allowfullscreen
-            ></iframe>
+        <div class="video-wrapper">
+          <iframe
+            v-if="enabled(block, 'url') && videoSource(block.data.url)?.type === 'embed'"
+            :src="videoSource(block.data.url).url"
+            :title="block.data.heading || 'Video del proyecto'"
+            loading="lazy"
+            allowfullscreen
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          ></iframe>
 
-            <video
-              v-else
-              :src="videoSource(block.data.url).url"
-              controls
-              playsinline
-              preload="metadata"
-            ></video>
-          </div>
-
-          <p
-            v-if="block.data.caption"
-            class="video-caption"
-          >
-            {{ block.data.caption }}
-          </p>
+          <video
+            v-else-if="enabled(block, 'url') && videoSource(block.data.url)"
+            :src="block.data.url"
+            controls
+            playsinline
+            preload="metadata"
+          ></video>
         </div>
+
+        <p v-if="enabled(block, 'caption') && text(block.data.caption)" class="video-caption">
+          {{ block.data.caption }}
+        </p>
       </template>
 
       <!-- TEXTO + IMAGEN -->
       <template v-else-if="block.type === 'text_image'">
         <div
           class="text-image-layout"
-          :class="`image-${block.data.position || 'left'}`"
+          :class="`position-${block.data.position || 'left'}`"
+          :style="textImageStyle(block)"
         >
-          <figure
-            v-if="block.data.url"
-            class="text-image-media"
+          <h2
+            v-if="enabled(block, 'heading') && text(block.data.heading)"
+            class="text-image-heading"
           >
-            <img
-              :src="block.data.url"
-              :alt="block.data.caption || ''"
-              loading="lazy"
-            />
+            {{ block.data.heading }}
+          </h2>
 
-            <figcaption v-if="block.data.caption">
-              {{ block.data.caption }}
-            </figcaption>
-          </figure>
-
-          <div class="text-image-content">
-            <h2 v-if="block.data.heading">
-              {{ block.data.heading }}
-            </h2>
-
-            <p
-              v-for="(paragraph, index) in paragraphs(block.data.body)"
-              :key="index"
+          <div class="text-image-body">
+            <figure
+              v-if="enabled(block, 'url') && text(block.data.url)"
+              class="text-image-media"
             >
-              {{ paragraph }}
-            </p>
+              <img
+                :src="block.data.url"
+                :alt="block.data.alt || block.data.caption || ''"
+                :style="{ objectFit: block.data.imageFit === 'cover' ? 'cover' : 'contain' }"
+                loading="lazy"
+              />
+
+              <figcaption v-if="enabled(block, 'caption') && text(block.data.caption)">
+                {{ block.data.caption }}
+              </figcaption>
+            </figure>
+
+            <div
+              v-if="enabled(block, 'body') && paragraphs(block.data.body).length"
+              class="text-image-content"
+            >
+              <p
+                v-for="(paragraph, index) in paragraphs(block.data.body)"
+                :key="index"
+              >
+                {{ paragraph }}
+              </p>
+            </div>
           </div>
         </div>
       </template>
 
       <!-- CITA -->
       <template v-else-if="block.type === 'quote'">
-        <blockquote
-          v-if="block.data.text"
-          class="quote-block"
-        >
+        <blockquote class="quote-block">
           <span class="quote-mark">“</span>
 
-          <p>{{ block.data.text }}</p>
+          <p v-if="enabled(block, 'text') && text(block.data.text)">
+            {{ block.data.text }}
+          </p>
 
-          <cite v-if="block.data.author">
+          <cite v-if="enabled(block, 'author') && text(block.data.author)">
             {{ block.data.author }}
           </cite>
         </blockquote>
       </template>
 
+      <!-- CAMPOS PERSONALIZADOS -->
+      <div
+        v-if="hasCustomFields(block)"
+        class="custom-fields-rendered"
+      >
+        <div
+          v-for="field in block.data.customFields.filter(item => text(item.label) && text(item.value))"
+          :key="field.id"
+          class="custom-field-rendered"
+        >
+          <h3>{{ field.label }}</h3>
+          <p>{{ field.value }}</p>
+        </div>
+      </div>
+
+      <!-- ENLACES INFERIORES -->
+      <div
+        v-if="block.data.linkPosition !== 'top' && validLinks(block.data.links).length"
+        class="block-links"
+      >
+        <a
+          v-for="link in validLinks(block.data.links)"
+          :key="link.id"
+          :href="safeLink(link.url)"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {{ link.label }} <span>↗</span>
+        </a>
+      </div>
     </section>
   </article>
 </template>
@@ -182,67 +214,76 @@ const props = defineProps({
   }
 })
 
-const validBlocks = computed(() => {
-  const blocks = props.modelValue?.blocks
+function enabled(block, key) {
+  return block?.data?.enabledFields?.[key] !== false
+}
 
-  if (!Array.isArray(blocks)) {
-    return []
-  }
+function textImageStyle(block) {
+  const width = ['40', '50', '60'].includes(String(block.data.imageWidth))
+    ? `${block.data.imageWidth}%`
+    : '50%'
 
-  const allowedTypes = [
-    'text',
-    'image',
-    'gallery',
-    'video',
-    'text_image',
-    'quote'
-  ]
+  return { '--media-width': width }
+}
 
-  return blocks.filter(block => {
-    return (
-      block &&
-      block.id &&
-      allowedTypes.includes(block.type) &&
-      block.data &&
-      typeof block.data === 'object'
-    )
-  })
-})
+function text(value) {
+  return typeof value === 'string' && value.trim().length > 0
+}
 
 function paragraphs(value) {
   return String(value ?? '')
-    .split(/\n{2,}/)
-    .map(paragraph => paragraph.trim())
+    .split(/\n+/)
+    .map(item => item.trim())
     .filter(Boolean)
 }
 
-function videoSource(value) {
-  if (!value) return null
+function galleryImages(images) {
+  if (!Array.isArray(images)) return []
+  return images.filter(image => image && text(image.url))
+}
+
+function safeLink(value) {
+  if (!text(value)) return null
 
   try {
     const url = new URL(value)
 
-    // YOUTUBE
-    if (
-      url.hostname === 'youtu.be' ||
-      url.hostname === 'www.youtu.be'
-    ) {
-      const id = url.pathname
-        .split('/')
-        .filter(Boolean)[0]
+    return ['http:', 'https:'].includes(url.protocol)
+      ? url.href
+      : null
+  } catch {
+    return null
+  }
+}
 
-      if (!id) return null
+function validLinks(links) {
+  if (!Array.isArray(links)) return []
 
-      return {
-        type: 'embed',
-        url: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`
-      }
+  return links.filter(link =>
+    text(link?.label) && safeLink(link?.url)
+  )
+}
+
+function videoSource(value) {
+  if (!text(value)) return null
+
+  try {
+    const url = new URL(value)
+
+    if (!['http:', 'https:'].includes(url.protocol)) return null
+
+    if (['youtu.be', 'www.youtu.be'].includes(url.hostname)) {
+      const id = url.pathname.split('/').filter(Boolean)[0]
+
+      return id
+        ? {
+            type: 'embed',
+            url: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`
+          }
+        : null
     }
 
-    if (
-      url.hostname === 'youtube.com' ||
-      url.hostname === 'www.youtube.com'
-    ) {
+    if (['youtube.com', 'www.youtube.com'].includes(url.hostname)) {
       const id = url.searchParams.get('v')
 
       if (id) {
@@ -253,140 +294,199 @@ function videoSource(value) {
       }
 
       if (url.pathname.startsWith('/embed/')) {
-        const embedId = url.pathname
-          .split('/')
-          .filter(Boolean)[1]
+        const embedId = url.pathname.split('/').filter(Boolean)[1]
 
-        if (!embedId) return null
-
-        return {
-          type: 'embed',
-          url: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(embedId)}`
-        }
+        return embedId
+          ? {
+              type: 'embed',
+              url: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(embedId)}`
+            }
+          : null
       }
 
       return null
     }
 
-    // VIMEO
-    if (
-      url.hostname === 'vimeo.com' ||
-      url.hostname === 'www.vimeo.com'
-    ) {
-      const id = url.pathname
-        .split('/')
-        .filter(Boolean)[0]
+    if (['vimeo.com', 'www.vimeo.com'].includes(url.hostname)) {
+      const id = url.pathname.split('/').filter(Boolean)[0]
 
-      if (!id || !/^\d+$/.test(id)) return null
-
-      return {
-        type: 'embed',
-        url: `https://player.vimeo.com/video/${id}`
-      }
+      return /^\d+$/.test(id)
+        ? {
+            type: 'embed',
+            url: `https://player.vimeo.com/video/${id}`
+          }
+        : null
     }
 
-    // VIDEO DIRECTO
-    if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(url.pathname + url.search)) {
-      return {
-        type: 'file',
-        url: value
-      }
+    if (/\.(mp4|webm|ogg)$/i.test(url.pathname)) {
+      return { type: 'file', url: value }
     }
 
     return null
-
   } catch {
     return null
   }
 }
+
+function hasCustomFields(block) {
+  return Array.isArray(block?.data?.customFields) &&
+    block.data.customFields.some(field =>
+      text(field?.label) && text(field?.value)
+    )
+}
+
+function hasContent(block) {
+  const data = block.data
+
+  switch (block.type) {
+    case 'text':
+      return (
+        (enabled(block, 'heading') && text(data.heading)) ||
+        (enabled(block, 'subtitle') && text(data.subtitle)) ||
+        (enabled(block, 'body') && paragraphs(data.body).length > 0)
+      )
+
+    case 'image':
+      return enabled(block, 'url') && text(data.url)
+
+    case 'gallery':
+      return enabled(block, 'images') && galleryImages(data.images).length > 0
+
+    case 'video':
+      return enabled(block, 'url') && Boolean(videoSource(data.url))
+
+    case 'text_image':
+      return (
+        (enabled(block, 'url') && text(data.url)) ||
+        (enabled(block, 'heading') && text(data.heading)) ||
+        (enabled(block, 'body') && paragraphs(data.body).length > 0)
+      )
+
+    case 'quote':
+      return enabled(block, 'text') && text(data.text)
+
+    case 'links':
+      return validLinks(data.links).length > 0
+
+    default:
+      return false
+  }
+}
+
+const visibleBlocks = computed(() => {
+  const blocks = props.modelValue?.blocks
+  if (!Array.isArray(blocks)) return []
+
+  const allowed = [
+    'text',
+    'image',
+    'gallery',
+    'video',
+    'text_image',
+    'quote',
+    'links'
+  ]
+
+  return blocks.filter(block =>
+    block &&
+    block.id &&
+    allowed.includes(block.type) &&
+    block.data &&
+    (
+      hasContent(block) ||
+      validLinks(block.data.links).length > 0 ||
+      hasCustomFields(block)
+    )
+  )
+})
 </script>
 
 <style scoped>
 .content-renderer {
-  width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 70px;
+  width: 100%;
+  max-width: 100%;
 }
 
 .content-block {
   width: 100%;
   min-width: 0;
+  box-sizing: border-box;
+  margin: 48px 0;
 }
 
-/* TEXTO */
+/* TITULOS CENTRADOS */
 
-.text-content {
-  max-width: 850px;
-  margin: 0 auto;
-}
-
-.text-content h2,
-.text-image-content h2 {
-  margin-bottom: 20px;
-  color: #f1f2f3;
-  font-size: clamp(26px, 4vw, 40px);
+.block-text h2,
+.text-image-heading,
+.video-title {
+  display: block;
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto 28px;
+  color: #f5f6f7;
+  font-size: clamp(28px, 3.3vw, 40px);
+  font-weight: 750;
   line-height: 1.2;
-  letter-spacing: -1px;
+  letter-spacing: -1.25px;
+  text-align: center;
 }
 
-.text-content h3 {
-  margin-bottom: 20px;
+/* SUBTITULOS CENTRADOS */
+
+.block-text h3 {
+  width: 100%;
+  margin: 0 auto 20px;
   color: #35c6d8;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 500;
-  line-height: 1.6;
+  text-align: center;
 }
 
-.text-content p,
-.text-image-content p {
-  margin-bottom: 18px;
-  color: #a4a5aa;
-  font-size: 15px;
-  line-height: 1.95;
+/* TEXTO JUSTIFICADO */
+
+.block-text p,
+.text-image-content p,
+.custom-field-rendered p {
+  margin: 0 0 17px;
+  color: #b8bbc2;
+  font-size: clamp(15px, 1.15vw, 17px);
+  line-height: 1.85;
+  text-align: justify;
+  text-justify: inter-word;
   white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.block-text p:last-child,
+.text-image-content p:last-child {
+  margin-bottom: 0;
 }
 
 /* IMAGEN */
 
-.single-image {
-  margin: 0 auto;
+.image-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
 }
 
-.single-image img {
+.image-layout img {
   display: block;
   width: 100%;
-  max-height: 850px;
+  max-height: 900px;
   object-fit: contain;
-  border-radius: 7px;
+  object-position: center;
+  border-radius: 8px;
 }
 
-.image-full {
-  width: 100%;
-}
-
-.image-wide {
-  width: 85%;
-}
-
-.image-normal {
-  width: 65%;
-}
-
-figcaption {
-  margin-top: 13px;
-  color: #85868b;
-  font-size: 11px;
-  line-height: 1.7;
-  text-align: center;
-}
-
-/* GALERÍA */
+/* GALERIA */
 
 .gallery {
   display: grid;
-  gap: 17px;
-  align-items: start;
+  gap: 16px;
 }
 
 .gallery figure {
@@ -412,31 +512,100 @@ figcaption {
 }
 
 .gallery-stack {
-  grid-template-columns: minmax(0, 900px);
-  justify-content: center;
+  grid-template-columns: 1fr;
 }
 
-.gallery-stack img {
+/* TEXTO + IMAGEN */
+
+.text-image-layout {
+  display: flex;
+  flex-direction: column;
   width: 100%;
+}
+
+.text-image-heading {
+  margin-bottom: 28px;
+}
+
+.text-image-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 38px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* IMAGEN ARRIBA */
+
+.position-top .text-image-body {
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+}
+
+/* IMAGEN ABAJO */
+
+.position-bottom .text-image-body {
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 22px;
+}
+
+/* IMAGEN IZQUIERDA */
+
+.position-left .text-image-body {
+  flex-direction: row;
+}
+
+/* IMAGEN DERECHA */
+
+.position-right .text-image-body {
+  flex-direction: row-reverse;
+}
+
+.text-image-media {
+  flex: 0 1 var(--media-width, 50%);
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-self: center;
+}
+
+.text-image-media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(72vh, 760px);
+  object-fit: contain;
+  object-position: center;
+  border-radius: 8px;
+}
+
+.text-image-content {
+  flex: 1 1 0;
+  min-width: 0;
+  align-self: center;
+}
+
+.text-image-content p {
+  text-align: justify;
+}
+
+/* PIES DE IMAGEN */
+
+figcaption {
+  margin-top: 11px;
+  color: #85868b;
+  font-size: 11px;
+  line-height: 1.7;
+  text-align: center;
 }
 
 /* VIDEO */
-
-.video-block {
-  width: 100%;
-}
-
-.video-heading {
-  max-width: 900px;
-  margin: 0 auto 22px;
-}
-
-.video-heading h2 {
-  color: #f1f2f3;
-  font-size: clamp(23px, 3.5vw, 34px);
-  line-height: 1.3;
-  letter-spacing: -1px;
-}
 
 .video-wrapper {
   position: relative;
@@ -458,113 +627,146 @@ figcaption {
 }
 
 .video-caption {
-  max-width: 850px;
-  margin: 15px auto 0;
-  color: #85868b;
-  font-size: 12px;
-  line-height: 1.8;
-}
-
-/* TEXTO + IMAGEN */
-
-.text-image-layout {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: center;
-  gap: 45px;
-}
-
-.text-image-layout.image-right .text-image-media {
-  order: 2;
-}
-
-.text-image-layout.image-right .text-image-content {
-  order: 1;
-}
-
-.text-image-media {
-  min-width: 0;
-  margin: 0;
-}
-
-.text-image-media img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 8px;
-}
-
-.text-image-content {
-  min-width: 0;
+  margin-top: 15px !important;
+  color: #929397 !important;
+  font-size: 13px !important;
+  line-height: 1.8 !important;
+  text-align: justify;
 }
 
 /* CITAS */
 
 .quote-block {
-  position: relative;
-  max-width: 850px;
-  margin: 0 auto;
-  padding: 38px;
-  background: #18191c;
+  margin: 0;
+  padding: 25px 30px;
   border-left: 3px solid #35c6d8;
-  border-radius: 0 8px 8px 0;
 }
 
 .quote-mark {
   color: #35c6d8;
-  font-size: 65px;
+  font-size: 55px;
   line-height: .8;
 }
 
 .quote-block p {
-  margin-top: 20px;
-  color: #eeeeef;
-  font-size: clamp(20px, 3vw, 30px);
-  line-height: 1.6;
-  font-weight: 500;
+  margin-top: 18px;
+  color: #eee;
+  font-size: clamp(20px, 3vw, 32px);
+  line-height: 1.55;
+  text-align: justify;
 }
 
 .quote-block cite {
   display: block;
-  margin-top: 22px;
+  margin-top: 20px;
   color: #35c6d8;
   font-size: 12px;
   font-style: normal;
 }
 
+/* CAMPOS PERSONALIZADOS */
+
+.custom-fields-rendered {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.custom-field-rendered {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #303136;
+  border-radius: 8px;
+  background: rgba(255,255,255,.025);
+}
+
+.custom-field-rendered h3 {
+  margin: 0 0 8px;
+  color: #35c6d8;
+  font-size: 12px;
+  text-align: center;
+}
+
+.custom-field-rendered p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+/* ENLACES */
+
+.block-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.block-links-top {
+  margin: 0 0 22px;
+}
+
+.block-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 17px;
+  border: 1px solid #35c6d8;
+  border-radius: 5px;
+  color: #35c6d8;
+  font-size: 12px;
+  text-decoration: none;
+  transition: .2s;
+}
+
+.block-links a:hover {
+  background: #203b40;
+}
+
 /* RESPONSIVE */
 
 @media (max-width: 750px) {
-  .content-renderer {
-    gap: 45px;
+  .content-block {
+    margin: 34px 0;
   }
 
-  .text-content p,
+  .block-text h2,
+  .text-image-heading,
+  .video-title {
+    font-size: 27px;
+    margin-bottom: 22px;
+  }
+
+  .block-text p,
   .text-image-content p {
-    font-size: 13px;
+    font-size: 14px;
   }
 
-  .image-wide,
-  .image-normal {
+  .position-left .text-image-body,
+  .position-right .text-image-body {
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .text-image-media {
+    width: 100%;
+    max-width: 100%;
+    flex-basis: auto;
+  }
+
+  .text-image-media img {
+    max-height: 65vh;
+  }
+
+  .text-image-content {
     width: 100%;
   }
 
   .gallery-three {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .text-image-layout {
-    grid-template-columns: 1fr;
-    gap: 25px;
-  }
-
-  .text-image-layout.image-right .text-image-media,
-  .text-image-layout.image-right .text-image-content {
-    order: initial;
-  }
-
-  .quote-block {
-    padding: 25px;
   }
 }
 
@@ -575,8 +777,8 @@ figcaption {
     grid-template-columns: 1fr;
   }
 
-  .quote-block p {
-    font-size: 20px;
+  .quote-block {
+    padding: 20px;
   }
 }
 </style>

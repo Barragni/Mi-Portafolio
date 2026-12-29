@@ -1,388 +1,217 @@
-
 <template>
   <section class="builder">
     <header class="builder-header">
       <div>
-        <span class="eyebrow">CONSTRUCTOR DE CONTENIDO</span>
+        <span class="eyebrow">EDITOR EDITORIAL</span>
         <h2>Presentación del proyecto</h2>
-        <p>Construye la narrativa de tu proyecto mediante bloques.</p>
+        <p>Organiza y personaliza cada sección.</p>
       </div>
-      <span class="block-count">{{ blocks.length }} bloques</span>
+      <span>{{ blocks.length }} bloques</span>
     </header>
 
-    <div v-if="blocks.length" class="builder-list">
-      <article
-        v-for="(block, index) in blocks"
-        :key="block.id"
-        class="block-card"
-        :class="{ dragging: draggingIndex === index }"
-        draggable="true"
-        @dragstart="startDrag(index, $event)"
-        @dragover.prevent
-        @drop="dropBlock(index)"
-        @dragend="endDrag"
-      >
-        <header class="block-toolbar">
-          <div class="block-identity">
-            <span class="drag-handle">⠿</span>
-            <span class="block-index">
-              {{ String(index + 1).padStart(2, '0') }}
-            </span>
-            <strong>{{ blockLabels[block.type] }}</strong>
-          </div>
+    <article v-for="(block, index) in blocks" :key="block.id" class="block-card">
+      <header class="toolbar">
+        <strong>{{ String(index + 1).padStart(2, '0') }} · {{ labels[block.type] }}</strong>
+        <div class="actions">
+          <button type="button" :disabled="index === 0" @click="move(index, -1)">↑</button>
+          <button type="button" :disabled="index === blocks.length - 1" @click="move(index, 1)">↓</button>
+          <button type="button" @click="duplicate(index)">▢</button>
+          <button type="button" class="danger" @click="remove(index)">×</button>
+        </div>
+      </header>
 
-          <div class="block-actions">
-            <button
-              type="button"
-              :disabled="index === 0"
-              title="Subir"
-              @click="moveBlock(index, -1)"
-            >↑</button>
-
-            <button
-              type="button"
-              :disabled="index === blocks.length - 1"
-              title="Bajar"
-              @click="moveBlock(index, 1)"
-            >↓</button>
-
-            <button
-              type="button"
-              title="Duplicar"
-              @click="duplicateBlock(index)"
-            >▢</button>
-
-            <button
-              type="button"
-              class="delete"
-              title="Eliminar"
-              @click="removeBlock(index)"
-            >×</button>
-          </div>
-        </header>
-
-        <!-- TEXTO -->
-        <div v-if="block.type === 'text'" class="block-fields">
-          <label>Título de sección</label>
-          <input
-            v-model="block.data.heading"
-            placeholder="Ej. El origen de SpeakEasy"
-          />
-
-          <label>Subtítulo</label>
-          <input
-            v-model="block.data.subtitle"
-            placeholder="Una explicación breve"
-          />
-
-          <label>Contenido</label>
-          <textarea
-            v-model="block.data.body"
-            rows="7"
-            placeholder="Desarrolla aquí el contenido..."
-          ></textarea>
+      <div class="fields">
+        <div class="optional-heading">
+          <strong>Contenido del bloque</strong>
+          <span>Activa solamente los elementos que necesites.</span>
         </div>
 
-        <!-- IMAGEN -->
-        <div v-else-if="block.type === 'image'" class="block-fields">
-          <label>Imagen</label>
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            @change="uploadSingleImage($event, block)"
-          />
+        <div v-for="field in fieldsFor(block)" :key="field.key" class="field-toggle">
+          <label class="toggle">
+            <input type="checkbox" :checked="fieldEnabled(block, field.key)"
+              @change="toggleField(block, field.key, $event.target.checked)" />
+            <span>{{ field.label }}</span>
+          </label>
 
-          <div v-if="block.data.url" class="image-preview-container">
-            <img :src="block.data.url" class="image-preview" />
-            <button
-              type="button"
-              class="remove-image"
-              @click="block.data.url = ''"
-            >
-              Quitar imagen
+          <template v-if="fieldEnabled(block, field.key)">
+            <input v-if="field.kind === 'input'" v-model="block.data[field.key]"
+              :placeholder="field.placeholder || field.label" />
+
+            <textarea v-else-if="field.kind === 'textarea'" v-model="block.data[field.key]"
+              rows="4" :placeholder="field.placeholder || field.label"></textarea>
+
+            <template v-else-if="field.kind === 'image'">
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif"
+                @change="uploadImage($event, block, field.key)" />
+              <img v-if="block.data[field.key]" :src="block.data[field.key]" class="preview-image" />
+            </template>
+
+            <template v-else-if="field.kind === 'video'">
+              <div class="video-tabs">
+                <button type="button" :class="{ active: videoModes[block.id] !== 'upload' }"
+                  @click="videoModes[block.id] = 'link'">Insertar enlace</button>
+                <button type="button" :class="{ active: videoModes[block.id] === 'upload' }"
+                  @click="videoModes[block.id] = 'upload'">Subir archivo</button>
+              </div>
+              <input v-if="videoModes[block.id] !== 'upload'" v-model="block.data.url"
+                type="url" placeholder="https://youtube.com/..." />
+              <input v-else type="file" accept="video/mp4,video/webm"
+                @change="uploadVideo($event, block)" />
+            </template>
+
+            <template v-else-if="field.kind === 'gallery'">
+              <select v-model="block.data.layout">
+                <option value="grid">Cuadrícula</option>
+                <option value="two">Dos columnas</option>
+                <option value="three">Tres columnas</option>
+                <option value="stack">Vertical</option>
+              </select>
+              <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif"
+                @change="uploadGallery($event, block)" />
+              <div class="gallery-edit">
+                <div v-for="(image, imageIndex) in block.data.images" :key="image.id" class="gallery-item">
+                  <img :src="image.url" />
+                  <input v-model="image.caption" placeholder="Pie de foto" />
+                  <button type="button" class="danger"
+                    @click="block.data.images.splice(imageIndex, 1)">Eliminar imagen</button>
+                </div>
+              </div>
+            </template>
+          </template>
+        </div>
+      </div>
+
+      <section class="settings alignment-settings">
+        <div class="alignment-title">Alineación del contenido</div>
+        <div class="alignment-row">
+          <span>Títulos</span>
+          <div class="alignment-options">
+            <button v-for="option in alignmentOptions" :key="`title-${option.value}`"
+              type="button" :class="{ active: block.data.alignments.title === option.value }"
+              :aria-pressed="block.data.alignments.title === option.value"
+              :title="option.label" @click="block.data.alignments.title = option.value">
+              {{ option.icon }}
             </button>
           </div>
-
-          <label>Descripción alternativa</label>
-          <input v-model="block.data.alt" placeholder="Describe la imagen" />
-
-          <label>Pie de imagen</label>
-          <input v-model="block.data.caption" placeholder="Descripción opcional" />
-
-          <label>Distribución</label>
-          <select v-model="block.data.width">
-            <option value="full">Ancho completo</option>
-            <option value="wide">Ancho amplio</option>
-            <option value="normal">Ancho normal</option>
-          </select>
         </div>
-
-        <!-- GALERÍA -->
-        <div v-else-if="block.type === 'gallery'" class="block-fields">
-          <label>Distribución</label>
-          <select v-model="block.data.layout">
-            <option value="grid">Cuadrícula</option>
-            <option value="two">Dos columnas</option>
-            <option value="three">Tres columnas</option>
-            <option value="stack">Imágenes verticales</option>
-          </select>
-
-          <label>Agregar imágenes</label>
-          <input
-            type="file"
-            multiple
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            @change="uploadGallery($event, block)"
-          />
-
-          <div v-if="block.data.images.length" class="image-grid">
-            <article
-              v-for="(image, imageIndex) in block.data.images"
-              :key="image.id"
-              class="gallery-thumb"
-            >
-              <img :src="image.url" :alt="image.alt" />
-
-              <button
-                type="button"
-                class="remove-gallery-image"
-                @click="removeGalleryImage(block, imageIndex)"
-              >×</button>
-
-              <input v-model="image.caption" placeholder="Pie de foto" />
-              <input v-model="image.alt" placeholder="Texto alternativo" />
-            </article>
-          </div>
-
-          <small>{{ block.data.images.length }} imágenes agregadas.</small>
-        </div>
-
-        <!-- VIDEO -->
-        <div v-else-if="block.type === 'video'" class="block-fields">
-          <div class="video-methods">
-            <span class="video-method-title">
-              ¿Cómo quieres agregar el video?
-            </span>
-
-            <div class="video-tabs">
-              <button
-                type="button"
-                :class="{ active: videoModes[block.id] !== 'upload' }"
-                @click="videoModes[block.id] = 'link'"
-              >
-                <span>↗</span>
-                Insertar enlace
-              </button>
-
-              <button
-                type="button"
-                :class="{ active: videoModes[block.id] === 'upload' }"
-                @click="videoModes[block.id] = 'upload'"
-              >
-                <span>↑</span>
-                Subir archivo
-              </button>
-            </div>
-          </div>
-
-          <!-- TÍTULO DEL VIDEO -->
-          <label>Título del video</label>
-          <input
-            v-model="block.data.heading"
-            placeholder="Ej. Demostración de SpeakEasy"
-            maxlength="150"
-          />
-
-          <!-- ENLACE -->
-          <div v-if="videoModes[block.id] !== 'upload'" class="video-option">
-            <label>URL del video</label>
-            <input
-              v-model="block.data.url"
-              type="url"
-              placeholder="https://www.youtube.com/watch?v=..."
-            />
-            <small>
-              Compatible con YouTube, Vimeo y enlaces directos.
-            </small>
-          </div>
-
-          <!-- ARCHIVO -->
-          <div v-else class="video-option">
-            <label>Seleccionar archivo de video</label>
-            <input
-              type="file"
-              accept="video/mp4,video/webm"
-              @change="uploadVideo($event, block)"
-            />
-            <small>
-              Formatos MP4 y WEBM. Máximo 100 MB desde este editor.
-            </small>
-          </div>
-
-          <!-- PREVISUALIZACIÓN -->
-          <div v-if="block.data.url" class="video-preview">
-            <span class="preview-label">VISTA PREVIA</span>
-
-            <div
-              v-if="videoSource(block.data.url)?.type === 'embed'"
-              class="video-player"
-            >
-              <iframe
-                :src="videoSource(block.data.url).url"
-                title="Vista previa del video"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowfullscreen
-              ></iframe>
-            </div>
-
-            <div
-              v-else-if="videoSource(block.data.url)?.type === 'file'"
-              class="video-player"
-            >
-              <video
-                :src="block.data.url"
-                controls
-                playsinline
-                preload="metadata"
-              ></video>
-            </div>
-
-            <p v-else class="invalid-video">
-              No reconocemos este enlace. Comprueba la dirección.
-            </p>
-
-            <button
-              type="button"
-              class="remove-image"
-              @click="block.data.url = ''"
-            >
-              Quitar video
+        <div class="alignment-row">
+          <span>Texto y descripciones</span>
+          <div class="alignment-options">
+            <button v-for="option in alignmentOptions" :key="`body-${option.value}`"
+              type="button" :class="{ active: block.data.alignments.body === option.value }"
+              :aria-pressed="block.data.alignments.body === option.value"
+              :title="option.label" @click="block.data.alignments.body = option.value">
+              {{ option.icon }}
             </button>
           </div>
-
-          <label>Descripción del video</label>
-          <textarea
-            v-model="block.data.caption"
-            rows="3"
-            placeholder="Explica qué muestra este video..."
-          ></textarea>
-
-          <p v-if="uploadingId === block.id" class="upload-status">
-            Subiendo video...
-          </p>
         </div>
+        <small>Predeterminado: títulos centrados y texto justificado.</small>
+      </section>
 
-        <!-- TEXTO + IMAGEN -->
-        <div v-else-if="block.type === 'text_image'" class="block-fields">
-          <label>Título</label>
-          <input v-model="block.data.heading" placeholder="Título de la sección" />
+      <div v-if="block.type === 'text_image'" class="settings position-settings">
+        <label>Posición de la imagen</label>
+        <select v-model="block.data.position">
+          <option value="top">Arriba del texto</option>
+          <option value="bottom">Debajo del texto</option>
+          <option value="left">A la izquierda del texto</option>
+          <option value="right">A la derecha del texto</option>
+        </select>
+        <label>Ancho de la imagen</label>
+        <select v-model="block.data.imageWidth">
+          <option value="40">Compacta · 40%</option>
+          <option value="50">Equilibrada · 50%</option>
+          <option value="60">Amplia · 60%</option>
+        </select>
+        <label>Ajuste de la imagen</label>
+        <select v-model="block.data.imageFit">
+          <option value="contain">Mostrar imagen completa</option>
+          <option value="cover">Rellenar el espacio</option>
+        </select>
+      </div>
 
-          <label>Contenido</label>
-          <textarea
-            v-model="block.data.body"
-            rows="6"
-            placeholder="Explica esta parte del proyecto..."
-          ></textarea>
-
-          <label>Imagen</label>
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            @change="uploadSingleImage($event, block)"
-          />
-
-          <img v-if="block.data.url" :src="block.data.url" class="image-preview" />
-
-          <label>Posición de la imagen</label>
-          <select v-model="block.data.position">
-            <option value="left">Izquierda</option>
-            <option value="right">Derecha</option>
+      <details class="settings">
+        <summary>Campos personalizados</summary>
+        <p class="settings-help">Añade contenido propio a este bloque.</p>
+        <div v-for="(customField, customIndex) in block.data.customFields"
+          :key="customField.id" class="link-fields">
+          <div class="custom-field-toolbar">
+            <strong>Campo {{ customIndex + 1 }}</strong>
+            <button type="button" class="danger"
+              @click="block.data.customFields.splice(customIndex, 1)">Eliminar campo</button>
+          </div>
+          <label>Nombre del campo</label>
+          <input v-model="customField.label" placeholder="Ej. Mi responsabilidad" />
+          <label>Tipo de contenido</label>
+          <select v-model="customField.kind">
+            <option value="input">Texto corto</option>
+            <option value="textarea">Texto largo</option>
           </select>
-
-          <label>Pie de imagen</label>
-          <input v-model="block.data.caption" placeholder="Descripción opcional" />
+          <label>Contenido</label>
+          <textarea v-if="customField.kind === 'textarea'" v-model="customField.value" rows="4"></textarea>
+          <input v-else v-model="customField.value" />
         </div>
+        <button type="button" class="add-button" @click="addCustomField(block)">
+          + Añadir campo personalizado
+        </button>
+      </details>
 
-        <!-- CITA -->
-        <div v-else-if="block.type === 'quote'" class="block-fields">
-          <label>Frase destacada</label>
-          <textarea
-            v-model="block.data.text"
-            rows="4"
-            placeholder="Escribe una frase importante..."
-          ></textarea>
-
-          <label>Autor o referencia</label>
-          <input v-model="block.data.author" placeholder="Autor opcional" />
+      <details class="settings">
+        <summary>Enlaces y botones</summary>
+        <label class="link-placement-label">
+          Ubicación de los enlaces
+          <select v-model="block.data.linkPosition">
+            <option value="bottom">Después del contenido</option>
+            <option value="top">Antes del contenido</option>
+          </select>
+        </label>
+        <div v-for="(link, linkIndex) in block.data.links" :key="link.id" class="link-fields">
+          <label>Nombre del enlace</label>
+          <input v-model="link.label" placeholder="Ej. Ver prototipo" />
+          <label>Dirección URL</label>
+          <input v-model="link.url" type="url" placeholder="https://..." />
+          <button type="button" class="danger"
+            @click="block.data.links.splice(linkIndex, 1)">Eliminar enlace</button>
         </div>
+        <button type="button" class="add-button" @click="addLink(block)">+ Agregar otro enlace</button>
+      </details>
+    </article>
 
-        <p v-if="uploadingId === block.id" class="upload-status">
-          Subiendo archivo...
-        </p>
-      </article>
-    </div>
-
-    <!-- VACÍO -->
-    <div v-else class="empty-blocks">
-      <span class="empty-icon">▧</span>
-      <strong>Tu presentación está vacía</strong>
-      <p>Agrega tu primer bloque para comenzar.</p>
-    </div>
-
-    <!-- AGREGAR -->
     <section class="add-block">
-      <h3>Agregar un bloque</h3>
-      <p>Selecciona el tipo de contenido que deseas incorporar.</p>
-
+      <h3>Agregar contenido</h3>
       <div class="block-types">
-        <button
-          v-for="type in blockTypes"
-          :key="type.id"
-          type="button"
-          @click="addBlock(type.id)"
-        >
-          <span>{{ type.icon }}</span>
-          {{ type.label }}
+        <button v-for="type in blockTypes" :key="type.id" type="button" @click="addBlock(type.id)">
+          <span>{{ type.icon }}</span>{{ type.label }}
         </button>
       </div>
     </section>
-
     <p v-if="error" class="error-message">{{ error }}</p>
-
-    <footer class="builder-footer">
-      <span>Los cambios se guardan desde el formulario del proyecto.</span>
-      <span>{{ blocks.length }} bloques en total</span>
-    </footer>
   </section>
 </template>
 
 <script setup>
-import { ref, watch, reactive } from 'vue'
+import { ref, reactive, watch } from 'vue'
 import { supabase } from '../../lib/supabase'
 
 const props = defineProps({
-  modelValue: {
-    type: Object,
-    default: () => ({
-      version: 1,
-      blocks: []
-    })
-  },
-  projectId: {
-    type: String,
-    default: null
-  }
+  modelValue: { type: Object, default: () => ({ version: 1, blocks: [] }) },
+  projectId: { type: String, default: null }
 })
 
 const emit = defineEmits(['update:modelValue'])
 
-const blockLabels = {
-  text: 'Texto y encabezados',
-  image: 'Imagen individual',
-  gallery: 'Galería',
-  video: 'Video',
-  text_image: 'Texto e imagen',
-  quote: 'Cita destacada'
+const alignmentOptions = [
+  { value: 'left', label: 'Izquierda', icon: '☰' },
+  { value: 'center', label: 'Centro', icon: '≡' },
+  { value: 'right', label: 'Derecha', icon: '☷' },
+  { value: 'justify', label: 'Justificado', icon: '☰' }
+]
+
+const defaultAlignments = { title: 'center', body: 'justify' }
+
+const labels = {
+  text: 'Texto', image: 'Imagen', gallery: 'Galería',
+  video: 'Video', text_image: 'Texto + imagen',
+  quote: 'Cita', links: 'Enlaces'
 }
 
 const blockTypes = [
@@ -391,799 +220,291 @@ const blockTypes = [
   { id: 'gallery', label: 'Galería', icon: '▦' },
   { id: 'video', label: 'Video', icon: '▶' },
   { id: 'text_image', label: 'Texto + imagen', icon: '◫' },
-  { id: 'quote', label: 'Cita', icon: '“' }
+  { id: 'quote', label: 'Cita', icon: '“' },
+  { id: 'links', label: 'Enlaces', icon: '↗' }
 ]
 
-function normalize(value) {
-  const source = value && typeof value === 'object'
-    ? value
-    : {}
+const fieldDefinitions = {
+  text: [
+    { key: 'heading', label: 'Título', kind: 'input' },
+    { key: 'subtitle', label: 'Subtítulo', kind: 'input' },
+    { key: 'body', label: 'Descripción', kind: 'textarea' }
+  ],
+  image: [
+    { key: 'url', label: 'Imagen', kind: 'image' },
+    { key: 'caption', label: 'Pie de imagen', kind: 'input' },
+    { key: 'alt', label: 'Texto alternativo', kind: 'input' }
+  ],
+  gallery: [{ key: 'images', label: 'Galería', kind: 'gallery' }],
+  video: [
+    { key: 'heading', label: 'Título del video', kind: 'input' },
+    { key: 'url', label: 'Video', kind: 'video' },
+    { key: 'caption', label: 'Descripción', kind: 'textarea' }
+  ],
+  text_image: [
+    { key: 'heading', label: 'Título', kind: 'input' },
+    { key: 'body', label: 'Descripción', kind: 'textarea' },
+    { key: 'url', label: 'Imagen', kind: 'image' },
+    { key: 'caption', label: 'Pie de imagen', kind: 'input' },
+    { key: 'alt', label: 'Texto alternativo', kind: 'input' }
+  ],
+  quote: [
+    { key: 'text', label: 'Frase', kind: 'textarea' },
+    { key: 'author', label: 'Autor', kind: 'input' }
+  ],
+  links: []
+}
 
+const defaults = { position: 'left', imageWidth: '50', imageFit: 'contain' }
+
+function normalize(value) {
+  const source = value && typeof value === 'object' ? value : {}
   return {
-    version: 1,
-    blocks: Array.isArray(source.blocks)
-      ? JSON.parse(JSON.stringify(source.blocks))
-      : []
+    version: 2,
+    blocks: Array.isArray(source.blocks) ? source.blocks.map(block => ({
+      ...block,
+      data: {
+        ...(block.data || {}),
+        alignments: {
+          ...defaultAlignments,
+          ...(block.data?.alignments || {})
+        },
+        links: Array.isArray(block.data?.links) ? block.data.links : [],
+        customFields: Array.isArray(block.data?.customFields) ? block.data.customFields : [],
+        linkPosition: block.data?.linkPosition === 'top' ? 'top' : 'bottom',
+        ...(block.type === 'text_image' ? {
+          ...defaults,
+          position: block.data?.position || 'left',
+          imageWidth: ['40', '50', '60'].includes(String(block.data?.imageWidth))
+            ? String(block.data.imageWidth) : '50',
+          imageFit: block.data?.imageFit === 'cover' ? 'cover' : 'contain'
+        } : {})
+      }
+    })) : []
   }
 }
 
 const blocks = ref(normalize(props.modelValue).blocks)
-const draggingIndex = ref(null)
-const uploadingId = ref(null)
-const error = ref('')
 const videoModes = reactive({})
+const error = ref('')
 
-let lastEmitted = JSON.stringify({
-  version: 1,
-  blocks: blocks.value
-})
+let lastEmitted = JSON.stringify({ version: 2, blocks: blocks.value })
 
-watch(
-  blocks,
-  value => {
-    const payload = {
-      version: 1,
-      blocks: JSON.parse(JSON.stringify(value))
-    }
+function fieldsFor(block) {
+  return fieldDefinitions[block.type] || []
+}
 
-    const serialized = JSON.stringify(payload)
+function fieldEnabled(block, key) {
+  return block.data.enabledFields?.[key] !== false
+}
 
-    if (serialized === lastEmitted) return
-
-    lastEmitted = serialized
-    emit('update:modelValue', payload)
-  },
-  { deep: true }
-)
-
-watch(
-  () => props.modelValue,
-  value => {
-    const normalized = normalize(value)
-    const serialized = JSON.stringify(normalized)
-
-    if (serialized === lastEmitted) return
-
-    lastEmitted = serialized
-    blocks.value = normalized.blocks
-  },
-  { deep: true }
-)
+function toggleField(block, key, enabled) {
+  if (!block.data.enabledFields) block.data.enabledFields = {}
+  block.data.enabledFields[key] = enabled
+}
 
 function makeBlock(type) {
-  const defaults = {
-    text: {
-      heading: '',
-      subtitle: '',
-      body: ''
-    },
-    image: {
-      url: '',
-      alt: '',
-      caption: '',
-      width: 'full'
-    },
-    gallery: {
-      layout: 'grid',
-      images: []
-    },
-    video: {
-      heading: '',
-      url: '',
-      caption: ''
-    },
-    text_image: {
-      heading: '',
-      body: '',
-      url: '',
-      position: 'left',
-      caption: ''
-    },
-    quote: {
-      text: '',
-      author: ''
-    }
+  const initial = {
+    text: { heading: '', subtitle: '', body: '' },
+    image: { url: '', caption: '', alt: '' },
+    gallery: { layout: 'grid', images: [] },
+    video: { heading: '', url: '', caption: '' },
+    text_image: { heading: '', body: '', url: '', caption: '', alt: '', ...defaults },
+    quote: { text: '', author: '' },
+    links: {}
   }
 
   const block = {
     id: crypto.randomUUID(),
     type,
-    data: JSON.parse(JSON.stringify(defaults[type]))
+    data: {
+      ...JSON.parse(JSON.stringify(initial[type])),
+      alignments: { ...defaultAlignments },
+      links: [],
+      customFields: [],
+      linkPosition: 'bottom',
+      enabledFields: {}
+    }
   }
-
-  if (type === 'video') {
-    videoModes[block.id] = 'link'
-  }
-
+  if (type === 'video') videoModes[block.id] = 'link'
   return block
 }
 
 function addBlock(type) {
-  if (!blockLabels[type]) return
-
-  blocks.value.push(makeBlock(type))
-  error.value = ''
+  if (labels[type]) blocks.value.push(makeBlock(type))
 }
 
-function removeBlock(index) {
-  if (!confirm('¿Eliminar este bloque?')) return
-
-  delete videoModes[blocks.value[index].id]
-  blocks.value.splice(index, 1)
+function remove(index) {
+  if (confirm('¿Eliminar este bloque?')) blocks.value.splice(index, 1)
 }
 
-function duplicateBlock(index) {
+function duplicate(index) {
   const copy = JSON.parse(JSON.stringify(blocks.value[index]))
   copy.id = crypto.randomUUID()
-
+  copy.data.links = (copy.data.links || []).map(link => ({ ...link, id: crypto.randomUUID() }))
+  copy.data.customFields = (copy.data.customFields || []).map(field => ({ ...field, id: crypto.randomUUID() }))
   if (copy.type === 'gallery') {
-    copy.data.images = copy.data.images.map(image => ({
-      ...image,
-      id: crypto.randomUUID()
-    }))
+    copy.data.images = (copy.data.images || []).map(image => ({ ...image, id: crypto.randomUUID() }))
   }
-
-  if (copy.type === 'video') {
-    videoModes[copy.id] = 'link'
-  }
-
   blocks.value.splice(index + 1, 0, copy)
 }
 
-function moveBlock(index, direction) {
+function move(index, direction) {
   const target = index + direction
-
   if (target < 0 || target >= blocks.value.length) return
-
   const updated = [...blocks.value]
   const [item] = updated.splice(index, 1)
-
   updated.splice(target, 0, item)
   blocks.value = updated
 }
 
-function startDrag(index, event) {
-  draggingIndex.value = index
-
-  if (event.dataTransfer) {
-    event.dataTransfer.effectAllowed = 'move'
-    event.dataTransfer.setData('text/plain', String(index))
-  }
+function addCustomField(block) {
+  block.data.customFields.push({ id: crypto.randomUUID(), label: '', kind: 'input', value: '' })
 }
 
-function dropBlock(targetIndex) {
-  const sourceIndex = draggingIndex.value
-
-  if (sourceIndex === null || sourceIndex === targetIndex) return
-
-  const updated = [...blocks.value]
-  const [item] = updated.splice(sourceIndex, 1)
-
-  updated.splice(targetIndex, 0, item)
-  blocks.value = updated
-  draggingIndex.value = null
+function addLink(block) {
+  block.data.links.push({ id: crypto.randomUUID(), label: '', url: '' })
 }
 
-function endDrag() {
-  draggingIndex.value = null
-}
-
-async function uploadFile(file, folder, allowedTypes, maxSize) {
-  if (!file || !allowedTypes.includes(file.type)) {
-    throw new Error('El formato del archivo no es válido.')
-  }
-
-  if (file.size > maxSize) {
-    throw new Error(
-      `El archivo supera el límite de ${Math.round(maxSize / 1024 / 1024)} MB.`
-    )
-  }
+async function uploadFile(file, folder, types, limit) {
+  if (!file || !types.includes(file.type)) throw new Error('Formato de archivo no permitido.')
+  if (file.size > limit) throw new Error('El archivo supera el límite permitido.')
 
   const extension = file.name.split('.').pop().toLowerCase()
-  const projectFolder = props.projectId || 'drafts'
+  const path = ['content-blocks', props.projectId || 'drafts', folder,
+    `${crypto.randomUUID()}.${extension}`].join('/')
 
-  const path = [
-    'content-blocks',
-    projectFolder,
-    folder,
-    `${crypto.randomUUID()}.${extension}`
-  ].join('/')
-
-  const { error: uploadError } = await supabase.storage
-    .from('project-images')
-    .upload(path, file, {
-      contentType: file.type,
-      upsert: false
-    })
-
+  const { error: uploadError } = await supabase.storage.from('project-images')
+    .upload(path, file, { contentType: file.type })
   if (uploadError) throw uploadError
 
-  return supabase.storage
-    .from('project-images')
-    .getPublicUrl(path)
-    .data.publicUrl
+  return supabase.storage.from('project-images').getPublicUrl(path).data.publicUrl
 }
 
-const imageTypes = [
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif'
-]
-
-async function uploadSingleImage(event, block) {
+async function uploadImage(event, block, key) {
   const file = event.target.files?.[0]
   if (!file) return
-
-  uploadingId.value = block.id
-  error.value = ''
-
   try {
-    block.data.url = await uploadFile(
-      file,
-      'images',
-      imageTypes,
-      10 * 1024 * 1024
-    )
+    block.data[key] = await uploadFile(file, 'images',
+      ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], 10 * 1024 * 1024)
+    error.value = ''
   } catch (err) {
-    error.value = err.message || 'No se pudo subir la imagen.'
+    error.value = err.message
   } finally {
-    uploadingId.value = null
     event.target.value = ''
   }
 }
 
 async function uploadGallery(event, block) {
   const files = Array.from(event.target.files || [])
-
-  if (!files.length) return
-
   if (block.data.images.length + files.length > 30) {
-    error.value = 'Cada galería admite un máximo de 30 imágenes.'
+    error.value = 'Máximo 30 imágenes por galería.'
     event.target.value = ''
     return
   }
-
-  uploadingId.value = block.id
-  error.value = ''
-
   try {
     for (const file of files) {
-      const url = await uploadFile(
-        file,
-        'gallery',
-        imageTypes,
-        10 * 1024 * 1024
-      )
-
-      block.data.images.push({
-        id: crypto.randomUUID(),
-        url,
-        alt: '',
-        caption: ''
-      })
+      const url = await uploadFile(file, 'gallery',
+        ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], 10 * 1024 * 1024)
+      block.data.images.push({ id: crypto.randomUUID(), url, caption: '', alt: '' })
     }
+    error.value = ''
   } catch (err) {
-    error.value = err.message || 'No se pudieron subir las imágenes.'
+    error.value = err.message
   } finally {
-    uploadingId.value = null
     event.target.value = ''
   }
-}
-
-function removeGalleryImage(block, index) {
-  block.data.images.splice(index, 1)
 }
 
 async function uploadVideo(event, block) {
   const file = event.target.files?.[0]
   if (!file) return
-
-  uploadingId.value = block.id
-  error.value = ''
-
   try {
-    block.data.url = await uploadFile(
-      file,
-      'videos',
-      ['video/mp4', 'video/webm'],
-      100 * 1024 * 1024
-    )
+    block.data.url = await uploadFile(file, 'videos',
+      ['video/mp4', 'video/webm'], 100 * 1024 * 1024)
+    error.value = ''
   } catch (err) {
-    error.value =
-      err.message ||
-      'No se pudo subir el video. Comprueba los límites de Storage.'
+    error.value = err.message
   } finally {
-    uploadingId.value = null
     event.target.value = ''
   }
 }
 
-function videoSource(value) {
-  if (!value) return null
+watch(blocks, value => {
+  const payload = { version: 2, blocks: JSON.parse(JSON.stringify(value)) }
+  const serialized = JSON.stringify(payload)
+  if (serialized === lastEmitted) return
+  lastEmitted = serialized
+  emit('update:modelValue', payload)
+}, { deep: true })
 
-  try {
-    const url = new URL(value)
-
-    if (url.hostname === 'youtu.be') {
-      const id = url.pathname.split('/').filter(Boolean)[0]
-
-      return id
-        ? {
-            type: 'embed',
-            url: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`
-          }
-        : null
-    }
-
-    if (
-      url.hostname === 'youtube.com' ||
-      url.hostname === 'www.youtube.com'
-    ) {
-      const id = url.searchParams.get('v')
-
-      return id
-        ? {
-            type: 'embed',
-            url: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`
-          }
-        : null
-    }
-
-    if (
-      url.hostname === 'vimeo.com' ||
-      url.hostname === 'www.vimeo.com'
-    ) {
-      const id = url.pathname.split('/').filter(Boolean)[0]
-
-      return /^\d+$/.test(id)
-        ? {
-            type: 'embed',
-            url: `https://player.vimeo.com/video/${id}`
-          }
-        : null
-    }
-
-    if (/\.(mp4|webm)(\?.*)?$/i.test(url.pathname + url.search)) {
-      return {
-        type: 'file',
-        url: value
-      }
-    }
-
-    return null
-  } catch {
-    return null
-  }
-}
+watch(() => props.modelValue, value => {
+  const normalized = normalize(value)
+  const serialized = JSON.stringify(normalized)
+  if (serialized === lastEmitted) return
+  lastEmitted = serialized
+  blocks.value = normalized.blocks
+}, { deep: true })
 </script>
 
 <style scoped>
-.builder {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  color: #f1f2f3;
-}
-
-.builder-header,
-.block-toolbar,
-.block-identity,
-.block-actions,
-.builder-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.eyebrow {
-  color: #35c6d8;
-  font-size: 10px;
-  letter-spacing: 2px;
-  font-weight: 700;
-}
-
-.builder-header h2 {
-  margin: 10px 0 6px;
-  font-size: 21px;
-}
-
-.builder-header p,
-.add-block p {
-  color: #898a90;
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.block-count,
-.block-index {
-  color: #35c6d8;
-  font-size: 11px;
-}
-
-.builder-list {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-}
-
-.block-card,
-.add-block,
-.empty-blocks {
-  padding: 22px;
-  background: #18191c;
-  border: 1px solid #303136;
-  border-radius: 8px;
-}
-
-.block-card.dragging {
-  opacity: .45;
-  border-color: #35c6d8;
-}
-
-.block-toolbar {
-  padding-bottom: 16px;
-  margin-bottom: 20px;
-  border-bottom: 1px solid #303136;
-}
-
-.block-identity {
-  justify-content: flex-start;
-  min-width: 0;
-}
-
-.drag-handle {
-  color: #35c6d8;
-  font-size: 21px;
-  cursor: grab;
-}
-
-.block-identity strong {
-  font-size: 12px;
-}
-
-.block-actions {
-  flex-shrink: 0;
-}
-
-.block-actions button {
-  width: 36px;
-  height: 36px;
-  border: 1px solid #3a3b40;
-  border-radius: 5px;
-  background: transparent;
-  color: #bfc0c3;
-  font-size: 17px;
-  cursor: pointer;
-}
-
-.block-actions button:hover:not(:disabled) {
-  border-color: #35c6d8;
-  color: #35c6d8;
-}
-
-.block-actions button:disabled {
-  opacity: .3;
-  cursor: default;
-}
-
-.block-actions button.delete {
-  color: #ff8585;
-}
-
-.block-fields {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-}
-
-.block-fields label {
-  margin-top: 8px;
-  color: #c6c7ca;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.block-fields input:not([type="file"]),
-.block-fields textarea,
-.block-fields select {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 13px;
-  background: #202125;
-  border: 1px solid #38393f;
-  border-radius: 5px;
-  color: white;
-  font-size: 12px;
-  outline: none;
-}
-
-.block-fields input:focus,
-.block-fields textarea:focus,
-.block-fields select:focus {
-  border-color: #35c6d8;
-}
-
-.block-fields textarea {
-  resize: vertical;
-  line-height: 1.8;
-}
-
-.block-fields small {
-  color: #898a90;
-  font-size: 10px;
-  line-height: 1.6;
-}
-
-.image-preview-container {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.image-preview {
-  display: block;
-  max-width: 100%;
-  max-height: 300px;
-  object-fit: contain;
-  border-radius: 6px;
-}
-
-.remove-image {
-  padding: 8px 12px;
-  border: 1px solid #603b40;
-  border-radius: 5px;
-  background: transparent;
-  color: #ff8585;
-  font-size: 10px;
-  cursor: pointer;
-}
-
-.image-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 14px;
-  margin-top: 12px;
-}
-
-.gallery-thumb {
-  position: relative;
-  min-width: 0;
-}
-
-.gallery-thumb img {
-  width: 100%;
-  height: 120px;
-  object-fit: cover;
-  border-radius: 5px;
-}
-
-.gallery-thumb input {
-  margin-top: 7px;
-}
-
-.remove-gallery-image {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 25px;
-  height: 25px;
-  border: none;
-  border-radius: 50%;
-  background: #151619;
-  color: #ff8585;
-  font-size: 18px;
-  cursor: pointer;
-}
-
-/* VIDEO */
-
-.video-methods {
-  display: flex;
-  flex-direction: column;
-  gap: 13px;
-}
-
-.video-method-title {
-  color: #d0d0d0;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.video-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.video-tabs button {
-  padding: 14px 10px;
-  background: #202125;
-  border: 1px solid #35363b;
-  border-radius: 6px;
-  color: #bfc0c3;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.video-tabs button.active {
-  background: #203b40;
-  border-color: #35c6d8;
-  color: #35c6d8;
-}
-
-.video-tabs button span {
-  margin-right: 7px;
-  font-size: 15px;
-}
-
-.video-option {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-  padding: 17px;
-  background: #202125;
-  border-radius: 7px;
-}
-
-.video-preview {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 12px;
-}
-
-.preview-label {
-  color: #35c6d8;
-  font-size: 10px;
-  letter-spacing: 1.5px;
-}
-
-.video-player {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  background: #08090a;
-  border-radius: 8px;
-}
-
-.video-player iframe,
-.video-player video {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  object-fit: contain;
-}
-
-.invalid-video {
-  padding: 14px;
-  background: #422527;
-  border-radius: 6px;
-  color: #ffaaaa;
-  font-size: 11px;
-}
-
-.upload-status {
-  margin-top: 12px;
-  color: #35c6d8;
-  font-size: 11px;
-}
-
-.empty-blocks {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 11px;
-  padding: 40px 20px;
-  text-align: center;
-  border-style: dashed;
-  color: #929397;
-}
-
-.empty-icon {
-  color: #35c6d8;
-  font-size: 34px;
-}
-
-.empty-blocks strong {
-  color: #eeeeef;
-  font-size: 13px;
-}
-
-.empty-blocks p {
-  font-size: 11px;
-}
-
-.add-block {
-  border-style: dashed;
-  border-color: #41434a;
-}
-
-.add-block h3 {
-  font-size: 14px;
-  margin-bottom: 7px;
-}
-
-.block-types {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 11px;
-  margin-top: 22px;
-}
-
-.block-types button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  min-height: 60px;
-  padding: 12px;
-  background: #202125;
-  border: 1px solid #35363b;
-  border-radius: 6px;
-  color: #c9cace;
-  font-size: 11px;
-  cursor: pointer;
-  transition: .2s;
-}
-
-.block-types button:hover {
-  border-color: #35c6d8;
-  color: #35c6d8;
-  background: #203439;
-}
-
-.block-types button span {
-  color: #35c6d8;
-  font-size: 17px;
-  font-weight: bold;
-}
-
-.error-message {
-  padding: 13px;
-  background: #422527;
-  border-radius: 5px;
-  color: #ffaaaa;
-  font-size: 11px;
-}
-
-.builder-footer {
-  flex-wrap: wrap;
-  color: #777981;
-  font-size: 10px;
-  line-height: 1.6;
-}
-
-@media (max-width: 650px) {
-  .block-types {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .block-card,
-  .add-block {
-    padding: 15px;
-  }
-
-  .block-toolbar {
-    align-items: flex-start;
-  }
-
-  .block-actions {
-    gap: 5px;
-  }
-
-  .block-actions button {
-    width: 30px;
-    height: 30px;
-  }
-
-  .video-tabs {
-    grid-template-columns: 1fr;
-  }
+.builder { display:flex; flex-direction:column; gap:22px; color:#f1f2f3; min-width:0; }
+.builder-header,.toolbar,.actions { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.builder-header { padding:0 2px 8px; }
+.builder-header>span { padding:7px 11px; border:1px solid #343a43; border-radius:999px; color:#aeb5bf; background:#1a1e24; font-size:11px; }
+.eyebrow { color:#35c6d8; font-size:10px; letter-spacing:2px; }
+.builder-header h2 { margin:9px 0; font-size:21px; }
+.builder-header p,.optional-heading span,.settings-help { color:#929397; font-size:12px; }
+.block-card,.add-block { padding:clamp(18px,2.4vw,28px); border:1px solid #303640; border-radius:15px; background:#171a1f; box-shadow:0 12px 32px rgba(0,0,0,.14); }
+.toolbar { padding-bottom:17px; margin-bottom:22px; border-bottom:1px solid #303640; }
+.actions button,.block-types button,.video-tabs button { padding:10px 13px; border:1px solid #35363b; border-radius:9px; background:#222730; color:#dce2e9; cursor:pointer; min-width:38px; min-height:38px; }
+.actions button:hover:not(:disabled),.block-types button:hover,.video-tabs button:hover { border-color:#43bfd0; background:#25343a; }
+.actions button:disabled { opacity:.3; }
+.danger { color:#ff8585!important; }
+.fields { display:flex; flex-direction:column; gap:15px; }
+.optional-heading { display:flex; flex-direction:column; gap:5px; margin-bottom:5px; }
+.optional-heading strong { font-size:15px; }
+.field-toggle { display:flex; flex-direction:column; gap:12px; padding:14px 16px; border:1px solid #2d333c; border-radius:11px; background:rgba(255,255,255,.018); }
+.toggle { display:flex; gap:10px; align-items:center; color:#d8dde4; font-size:13px; font-weight:600; cursor:pointer; }
+.toggle input { appearance:none; position:relative; width:38px; height:22px; flex:0 0 38px; margin:0; border:1px solid #4a515c; border-radius:999px; background:#303640; cursor:pointer; }
+.toggle input::after { content:''; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#aeb6c1; transition:.2s ease; }
+.toggle input:checked { border-color:#35b9ca; background:#1b5962; }
+.toggle input:checked::after { left:18px; background:#e9fcff; }
+input:not([type="checkbox"]):not([type="file"]),textarea,select { box-sizing:border-box; width:100%; min-width:0; padding:12px; border:1px solid #38393f; border-radius:8px; background:#202125; color:white; font:inherit; font-size:13px; }
+textarea { resize:vertical; line-height:1.7; }
+.preview-image { display:block; max-width:100%; max-height:250px; object-fit:contain; border-radius:6px; }
+.video-tabs,.settings-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.video-tabs .active { border-color:#35c6d8; color:#35c6d8; }
+.gallery-edit { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:12px; }
+.gallery-item { display:flex; flex-direction:column; gap:8px; }
+.gallery-item img { width:100%; height:110px; object-fit:cover; border-radius:5px; }
+.settings { margin-top:18px; padding:16px 17px; border:1px solid #303640; border-radius:11px; background:rgba(255,255,255,.015); }
+.settings summary { color:#35c6d8; font-size:13px; font-weight:650; cursor:pointer; }
+.settings-help { margin:12px 0; line-height:1.6; }
+.alignment-settings { display:flex; flex-direction:column; gap:14px; }
+.alignment-title { color:#35c6d8; font-size:13px; font-weight:650; }
+.alignment-row { display:flex; align-items:center; justify-content:space-between; gap:16px; color:#c9d0d8; font-size:12px; }
+.alignment-options { display:flex; gap:5px; padding:4px; border:1px solid #353b45; border-radius:9px; background:#20252d; }
+.alignment-options button { width:36px; height:34px; border:1px solid transparent; border-radius:6px; background:transparent; color:#aeb6c1; font-size:17px; cursor:pointer; }
+.alignment-options button.active { border-color:#35c6d8; background:#203b40; color:#6de0eb; }
+.alignment-settings small { color:#858d98; font-size:11px; line-height:1.5; }
+.position-settings { display:flex; flex-direction:column; gap:10px; }
+.position-settings label,.link-fields label { color:#bfc0c4; font-size:12px; font-weight:600; }
+.link-fields { display:flex; flex-direction:column; gap:9px; padding:15px 0; border-bottom:1px solid #35363b; }
+.custom-field-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.link-placement-label { display:flex; flex-direction:column; gap:8px; margin:14px 0 4px; color:#bfc0c4; font-size:12px; }
+.add-button { margin-top:12px; padding:12px 15px; border:1px solid #347f89; border-radius:9px; background:#1b3439; color:#70d5df; font-weight:650; cursor:pointer; }
+.block-types { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:18px; }
+.block-types button { min-height:55px; }
+.error-message { padding:12px; background:#422527; color:#ffaaaa; border-radius:6px; font-size:12px; }
+@media(max-width:650px) {
+  .block-types { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .block-card { padding:14px; }
+  .toolbar { align-items:flex-start; flex-direction:column; }
+  .actions { width:100%; justify-content:flex-start; }
+  .field-toggle { padding:12px; }
+  .alignment-row { align-items:flex-start; flex-direction:column; }
+  .alignment-options { width:100%; }
+  .alignment-options button { flex:1; }
 }
 </style>
