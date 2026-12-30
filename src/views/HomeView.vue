@@ -12,8 +12,18 @@
       <div class="nav-links">
         <a href="#inicio">Inicio</a>
         <a href="#proyectos">Proyectos</a>
-        <a href="#sobre-mi">Sobre mí</a>
-        <a href="#contacto">Contacto</a>
+
+        <a v-if="hasAbout" href="#sobre-mi">
+          Sobre mí
+        </a>
+
+        <a v-if="experience.length" href="#experiencia">
+          Experiencia
+        </a>
+
+        <a v-if="hasContact" href="#contacto">
+          Contacto
+        </a>
       </div>
 
       <RouterLink to="/login" class="admin-link">
@@ -21,21 +31,31 @@
       </RouterLink>
     </nav>
 
-    <!-- INICIO -->
+    <!-- 01. PRESENTACIÓN PRINCIPAL -->
     <section id="inicio" class="hero">
 
       <div class="hero-content">
         <span class="eyebrow">
-          PORTAFOLIO PERSONAL · {{ profile.name || '2026' }}
+          PORTAFOLIO PROFESIONAL
         </span>
 
         <h1>
-          {{ heroTitle }}
-          <span>{{ heroHighlight }}</span>
+          {{ profile.name || 'Ideas que se convierten' }}
         </h1>
 
-        <p>
-          {{ profile.headline || 'Un espacio donde reúno mis proyectos, procesos creativos y experiencias profesionales.' }}
+        <h2
+          v-if="profile.headline"
+          class="hero-headline"
+        >
+          {{ profile.headline }}
+        </h2>
+
+        <p
+          v-if="profile.location"
+          class="hero-location"
+        >
+          <span>⌖</span>
+          {{ profile.location }}
         </p>
 
         <div class="hero-actions">
@@ -43,8 +63,12 @@
             Explorar proyectos →
           </a>
 
-          <a href="#sobre-mi" class="secondary-button">
-            Conóceme
+          <a
+            v-if="hasContact"
+            href="#contacto"
+            class="secondary-button"
+          >
+            Contactar ↗
           </a>
         </div>
       </div>
@@ -57,78 +81,81 @@
           class="hero-photo"
         />
 
-        <template v-else>
+        <div v-else class="hero-placeholder">
           <div class="decoration-circle"></div>
-          <div class="decoration-letter">J.</div>
-        </template>
 
-        <span>CREATIVITY / TECHNOLOGY / DESIGN</span>
+          <span class="decoration-letter">
+            {{ profile.name
+              ? profile.name.charAt(0).toUpperCase()
+              : 'J.'
+            }}
+          </span>
+        </div>
       </div>
 
       <div class="hero-bottom">
         <span>PORTAFOLIO INDEPENDIENTE</span>
         <span>{{ profile.location || 'COLOMBIA' }}</span>
       </div>
-
     </section>
 
-    <!-- PROYECTOS -->
+    <!-- 02. PROYECTOS -->
     <section id="proyectos" class="projects-section">
 
       <div class="section-header">
         <div>
           <span class="eyebrow">TRABAJO SELECCIONADO</span>
-          <h2>Mis proyectos<span>.</span></h2>
-          <p>Una selección de trabajos, ideas y experiencias.</p>
+
+          <h2>
+            Mis proyectos<span>.</span>
+          </h2>
+
+          <p>
+            Una selección de trabajos, ideas y experiencias.
+          </p>
         </div>
 
         <span class="project-counter">
-          {{ filteredProjects.length }} PROYECTOS
+          {{ projects.length }} PROYECTOS
         </span>
-      </div>
-
-      <div class="filters">
-        <button
-          :class="{ selected: activeCategory === 'Todos' }"
-          @click="activeCategory = 'Todos'"
-        >
-          Todos
-        </button>
-
-        <button
-          v-for="category in categories"
-          :key="category"
-          :class="{ selected: activeCategory === category }"
-          @click="activeCategory = category"
-        >
-          {{ category }}
-        </button>
       </div>
 
       <div v-if="loadingProjects" class="loading">
         Cargando proyectos...
       </div>
 
-      <div v-else-if="projectsError" class="loading error">
+      <div
+        v-else-if="projectsError"
+        class="loading error"
+      >
         No fue posible cargar los proyectos.
       </div>
 
-      <div v-else-if="filteredProjects.length" class="project-grid">
-
+      <div
+        v-else-if="projects.length"
+        class="project-grid"
+      >
         <RouterLink
-          v-for="(project, index) in filteredProjects"
+          v-for="(project, index) in projects"
           :key="project.id"
-          :to="{ name: 'project-detail', params: { slug: project.slug } }"
+          :to="{
+            name: 'project-detail',
+            params: { slug: project.slug }
+          }"
           class="project-card"
         >
           <div class="project-image">
             <img
+              v-if="project.cover_image_url"
               :src="project.cover_image_url"
               :alt="project.title"
               loading="lazy"
             />
 
-            <span v-if="project.featured" class="featured-label">
+            <span
+              v-if="project.featured"
+              class="featured-label"
+            >
               DESTACADO
             </span>
 
@@ -142,134 +169,276 @@
           </div>
 
           <div class="project-info">
-            <div class="project-meta">
-              <span>{{ project.category || 'Proyecto' }}</span>
-              <span>{{ project.project_year || '' }}</span>
-            </div>
+
+            <span
+              v-if="project.project_year"
+              class="project-year"
+            >
+              {{ project.project_year }}
+            </span>
 
             <h3>{{ project.title }}</h3>
 
-            <p>
-              {{ project.short_description || project.description || 'Proyecto de mi portafolio.' }}
+            <p
+              v-if="project.role"
+              class="project-role"
+            >
+              {{ project.role }}
             </p>
+
+            <p
+              v-if="project.short_description"
+              class="project-description"
+            >
+              {{ project.short_description }}
+            </p>
+
+            <p
+              v-else-if="project.description"
+              class="project-description"
+            >
+              {{ project.description }}
+            </p>
+
           </div>
         </RouterLink>
-
       </div>
 
       <div v-else class="empty-projects">
         <span class="empty-icon">✳</span>
+
         <h3>Los proyectos están en camino.</h3>
+
         <p>
           Próximamente encontrarás aquí una selección
           de mis trabajos y experiencias.
         </p>
       </div>
-
     </section>
 
-    <!-- SOBRE MÍ -->
-    <section id="sobre-mi" class="about-section">
-
-      <div class="about-image">
-        <img
-          v-if="profile.profile_image_url"
-          :src="profile.profile_image_url"
-          :alt="profile.name || 'Fotografía personal'"
-          loading="lazy"
-        />
-
-        <div v-else class="about-placeholder">
-          J.
-        </div>
-      </div>
-
+    <!-- 03. SOBRE MÍ -->
+    <section
+      v-if="hasAbout"
+      id="sobre-mi"
+      class="about-section"
+    >
       <div class="about-content">
-        <span class="eyebrow">UN POCO SOBRE MÍ</span>
+
+        <span class="eyebrow">
+          PERFIL PROFESIONAL
+        </span>
 
         <h2>
-          {{ profile.name || 'Sobre mí' }}
-          <span>.</span>
+          Sobre mí<span>.</span>
         </h2>
 
-        <h3 v-if="profile.headline">
-          {{ profile.headline }}
-        </h3>
-
-        <p>
-          {{ profile.biography || 'Aquí encontrarás una presentación personal, mi trayectoria, intereses y las experiencias que han dado forma a mi trabajo.' }}
+        <!-- BIOGRAFÍA: ÚNICA VEZ EN EL PORTAFOLIO -->
+        <p
+          v-if="profile.biography"
+          class="biography"
+        >
+          {{ profile.biography }}
         </p>
 
-        <div v-if="profile.skills?.length" class="skills">
-          <span v-for="skill in profile.skills" :key="skill">
-            {{ skill }}
+        <!-- HABILIDADES -->
+        <div
+          v-if="profile.skills.length"
+          class="skills-section"
+        >
+          <span class="skills-eyebrow">
+            CONOCIMIENTOS Y HABILIDADES
           </span>
+
+          <h3>
+            Herramientas y tecnologías.
+          </h3>
+
+          <div class="skills">
+            <span
+              v-for="skill in profile.skills"
+              :key="skill"
+            >
+              {{ skill }}
+            </span>
+          </div>
         </div>
 
-        <p v-if="profile.location" class="location">
-          <span>⌖</span> {{ profile.location }}
+      </div>
+    </section>
+
+    <!-- 04. EXPERIENCIA LABORAL -->
+    <section
+      v-if="experience.length"
+      id="experiencia"
+      class="career-section"
+    >
+      <div class="career-header">
+        <span class="eyebrow">
+          TRAYECTORIA PROFESIONAL
+        </span>
+
+        <h2>
+          Experiencia laboral<span>.</span>
+        </h2>
+
+        <p>
+          Mi recorrido profesional, responsabilidades
+          y experiencias de trabajo.
         </p>
       </div>
 
+      <div class="career-list">
+        <article
+          v-for="(job, index) in experience"
+          :key="job.id || index"
+          class="career-row"
+        >
+          <div class="career-meta">
+
+            <span v-if="job.period">
+              {{ job.period }}
+            </span>
+
+            <span v-else-if="job.start_date">
+              {{ formatPeriod(job) }}
+            </span>
+
+            <span v-if="job.location">
+              {{ job.location }}
+            </span>
+
+            <span v-if="job.modality">
+              {{ job.modality }}
+            </span>
+
+          </div>
+
+          <div class="career-body">
+
+            <h3 v-if="job.role">
+              {{ job.role }}
+            </h3>
+
+            <p
+              v-if="job.company"
+              class="career-company"
+            >
+              {{ job.company }}
+            </p>
+
+            <p
+              v-if="job.description"
+              class="career-description"
+            >
+              {{ job.description }}
+            </p>
+
+            <div
+              v-if="parseSkills(job.skills).length"
+              class="career-skills"
+            >
+              <span
+                v-for="skill in parseSkills(job.skills)"
+                :key="skill"
+              >
+                {{ skill }}
+              </span>
+            </div>
+
+          </div>
+        </article>
+      </div>
     </section>
 
-    <!-- REDES SOCIALES -->
+    <!-- 05. CONTACTO -->
     <section
-      v-if="socialLinks.length"
-      class="social-section"
+      v-if="hasContact"
+      id="contacto"
+      class="contact-section"
     >
-      <span class="eyebrow">ENCUÉNTRAME EN</span>
+      <span class="eyebrow">
+        CONTACTO PROFESIONAL
+      </span>
 
-      <div class="social-links">
+      <h2>
+        Conectemos<span>.</span>
+      </h2>
+
+      <p>
+        Puedes encontrarme en las siguientes plataformas
+        o comunicarte directamente conmigo.
+      </p>
+
+      <div class="contact-grid">
+
         <a
-          v-for="social in socialLinks"
-          :key="social.name"
+          v-if="profile.email"
+          :href="`mailto:${profile.email}`"
+          class="contact-card email-card"
+        >
+          <span class="contact-label">
+            CORREO ELECTRÓNICO
+          </span>
+
+          <strong>{{ profile.email }}</strong>
+
+          <span class="contact-action">
+            Enviar correo ↗
+          </span>
+        </a>
+
+        <a
+          v-for="(social, index) in socialLinks"
+          :key="social.id || index"
           :href="social.url"
           target="_blank"
           rel="noopener noreferrer"
+          class="contact-card"
         >
-          {{ social.name }} ↗
+          <span class="contact-label">
+            PLATAFORMA PROFESIONAL
+          </span>
+
+          <strong>{{ social.name }}</strong>
+
+          <span class="contact-action">
+            Visitar perfil ↗
+          </span>
         </a>
+
       </div>
-    </section>
-
-    <!-- CONTACTO -->
-    <section id="contacto" class="contact-section">
-      <span class="eyebrow">HABLEMOS</span>
-
-      <h2>¿Tienes algo en mente?</h2>
-
-      <p>
-        Estoy abierto a nuevas ideas, colaboraciones
-        y oportunidades profesionales.
-      </p>
-
-      <a
-        v-if="profile.email"
-        :href="`mailto:${profile.email}`"
-        class="primary-button"
-      >
-        Escríbeme →
-      </a>
-
-      <span v-else class="contact-placeholder">
-        Próximamente, un espacio para conectar.
-      </span>
     </section>
 
     <!-- FOOTER -->
     <footer class="footer">
-      <span>{{ profile.name || 'J.' }} · PORTFOLIO © 2026</span>
-      <span>DISEÑADO Y DESARROLLADO CON CURIOSIDAD.</span>
-      <a href="#inicio">VOLVER ARRIBA ↑</a>
+      <span>
+        {{ profile.name || 'J.' }} · PORTFOLIO © {{ currentYear }}
+      </span>
+
+      <span>
+        DISEÑADO Y DESARROLLADO CON CURIOSIDAD.
+      </span>
+
+      <a href="#inicio">
+        VOLVER ARRIBA ↑
+      </a>
     </footer>
 
   </main>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import {
+  ref,
+  computed,
+  onMounted
+} from 'vue'
+
 import { supabase } from '../lib/supabase'
+
+// --------------------------------------------------
+// ESTADOS
+// --------------------------------------------------
 
 const projects = ref([])
 const loadingProjects = ref(true)
@@ -282,78 +451,194 @@ const profile = ref({
   profile_image_url: '',
   location: '',
   email: '',
+  social_links: [],
+  skills: [],
+  work_experience: [],
   behance_url: '',
   linkedin_url: '',
   github_url: '',
-  instagram_url: '',
-  skills: []
+  instagram_url: ''
 })
 
-const activeCategory = ref('Todos')
+function clean(value) {
+  return String(value ?? '').trim()
+}
 
-const heroTitle = 'Ideas que se convierten'
-const heroHighlight = 'en experiencias.'
+// --------------------------------------------------
+// ENLACES
+// --------------------------------------------------
 
-const categories = computed(() => {
-  return [...new Set(
-    projects.value
-      .map(project => project.category)
-      .filter(Boolean)
-  )].sort()
+const socialLinks = computed(() => {
+  const savedLinks = Array.isArray(profile.value.social_links)
+    ? profile.value.social_links
+    : []
+
+  const legacyLinks = [
+    {
+      name: 'Behance',
+      url: profile.value.behance_url
+    },
+    {
+      name: 'LinkedIn',
+      url: profile.value.linkedin_url
+    },
+    {
+      name: 'GitHub',
+      url: profile.value.github_url
+    },
+    {
+      name: 'Instagram',
+      url: profile.value.instagram_url
+    }
+  ]
+
+  const source = savedLinks.length
+    ? savedLinks
+    : legacyLinks
+
+  return source
+    .filter(link => {
+      if (!clean(link?.name) || !clean(link?.url)) {
+        return false
+      }
+
+      try {
+        const url = new URL(link.url)
+
+        return ['http:', 'https:'].includes(url.protocol)
+      } catch {
+        return false
+      }
+    })
+    .map(link => ({
+      ...link,
+      name: clean(link.name),
+      url: clean(link.url)
+    }))
 })
 
-const filteredProjects = computed(() => {
-  if (activeCategory.value === 'Todos') {
-    return projects.value
+// --------------------------------------------------
+// EXPERIENCIA
+// --------------------------------------------------
+
+const experience = computed(() => {
+  if (!Array.isArray(profile.value.work_experience)) {
+    return []
   }
 
-  return projects.value.filter(
-    project => project.category === activeCategory.value
+  return profile.value.work_experience.filter(job => {
+    if (!job || typeof job !== 'object') {
+      return false
+    }
+
+    return [
+      job.role,
+      job.company,
+      job.description,
+      job.period,
+      job.start_date,
+      job.location,
+      job.modality,
+      job.skills
+    ].some(value => clean(value))
+  })
+})
+
+// --------------------------------------------------
+// VISIBILIDAD DE SECCIONES
+// --------------------------------------------------
+
+const hasAbout = computed(() => {
+  return Boolean(
+    clean(profile.value.biography) ||
+    profile.value.skills.length
   )
 })
 
-const socialLinks = computed(() => {
-  const links = [
-    { name: 'Behance', url: profile.value.behance_url },
-    { name: 'LinkedIn', url: profile.value.linkedin_url },
-    { name: 'GitHub', url: profile.value.github_url },
-    { name: 'Instagram', url: profile.value.instagram_url }
-  ]
-
-  return links.filter(link => link.url)
+const hasContact = computed(() => {
+  return Boolean(
+    clean(profile.value.email) ||
+    socialLinks.value.length
+  )
 })
+
+const currentYear = new Date().getFullYear()
+
+// --------------------------------------------------
+// HABILIDADES
+// --------------------------------------------------
+
+function parseSkills(value) {
+  if (Array.isArray(value)) {
+    return value.map(clean).filter(Boolean)
+  }
+
+  return String(value ?? '')
+    .split(',')
+    .map(clean)
+    .filter(Boolean)
+}
+
+// --------------------------------------------------
+// FECHAS
+// --------------------------------------------------
+
+function formatPeriod(job) {
+  const start = clean(job.start_date)
+
+  const end = job.current
+    ? 'Actualidad'
+    : clean(job.end_date)
+
+  return [start, end].filter(Boolean).join(' – ')
+}
+
+// --------------------------------------------------
+// CARGAR PROYECTOS
+// --------------------------------------------------
 
 async function loadProjects() {
   loadingProjects.value = true
   projectsError.value = false
 
-  const { data, error } = await supabase
-    .from('projects')
-    .select(`
-      id,
-      title,
-      slug,
-      short_description,
-      description,
-      category,
-      project_year,
-      cover_image_url,
-      featured
-    `)
-    .eq('is_published', true)
-    .order('sort_order', { ascending: true })
-    .order('created_at', { ascending: false })
+  try {
+    const { data, error } = await supabase
+      .from('projects')
+      .select(`
+        id,
+        title,
+        slug,
+        short_description,
+        description,
+        role,
+        project_year,
+        cover_image_url,
+        featured
+      `)
+      .eq('is_published', true)
+      .order('sort_order', {
+        ascending: true
+      })
+      .order('created_at', {
+        ascending: false
+      })
 
-  if (error) {
-    console.error('Error cargando proyectos:', error)
+    if (error) throw error
+
+    projects.value = data || []
+
+  } catch (err) {
+    console.error('Error cargando proyectos:', err)
     projectsError.value = true
-    loadingProjects.value = false
-    return
-  }
 
-  projects.value = data || []
-  loadingProjects.value = false
+  } finally {
+    loadingProjects.value = false
+  }
 }
+
+// --------------------------------------------------
+// CARGAR PERFIL
+// --------------------------------------------------
 
 async function loadProfile() {
   const { data, error } = await supabase
@@ -367,13 +652,35 @@ async function loadProfile() {
     return
   }
 
-  if (data) {
-    profile.value = {
-      ...profile.value,
-      ...data
-    }
+  if (!data) return
+
+  profile.value = {
+    ...profile.value,
+    ...data,
+
+    name: clean(data.name),
+    headline: clean(data.headline),
+    biography: clean(data.biography),
+    location: clean(data.location),
+    email: clean(data.email),
+
+    skills: Array.isArray(data.skills)
+      ? data.skills.map(clean).filter(Boolean)
+      : [],
+
+    social_links: Array.isArray(data.social_links)
+      ? data.social_links
+      : [],
+
+    work_experience: Array.isArray(data.work_experience)
+      ? data.work_experience
+      : []
   }
 }
+
+// --------------------------------------------------
+// INICIALIZACIÓN
+// --------------------------------------------------
 
 onMounted(async () => {
   await Promise.all([
@@ -385,17 +692,21 @@ onMounted(async () => {
 
 <style scoped>
 .portfolio {
+  min-height: 100vh;
   background: #111214;
   color: #f1f2f3;
   font-family: Arial, Helvetica, sans-serif;
 }
 
+/* NAVEGACIÓN */
+
 .navbar {
-  height: 82px;
+  min-height: 78px;
   padding: 0 7%;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 25px;
   border-bottom: 1px solid #292a2e;
 }
 
@@ -403,10 +714,12 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 11px;
+  color: #f1f2f3;
   text-decoration: none;
   font-size: 10px;
   letter-spacing: 3px;
   font-weight: bold;
+  flex-shrink: 0;
 }
 
 .brand-mark {
@@ -422,7 +735,9 @@ onMounted(async () => {
 
 .nav-links {
   display: flex;
-  gap: 35px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 25px;
 }
 
 .nav-links a,
@@ -442,21 +757,27 @@ onMounted(async () => {
   border: 1px solid #35363b;
   padding: 11px 15px;
   border-radius: 5px;
+  white-space: nowrap;
 }
 
+/* PRESENTACIÓN PRINCIPAL */
+
 .hero {
-  min-height: 620px;
   position: relative;
-  display: flex;
+  min-height: 590px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(230px, 310px);
   align-items: center;
-  padding: 70px 10%;
+  gap: clamp(35px, 6vw, 90px);
+  padding: 75px 8% 105px;
   overflow: hidden;
 }
 
 .hero-content {
   position: relative;
   z-index: 2;
-  max-width: 740px;
+  min-width: 0;
+  max-width: 850px;
 }
 
 .eyebrow {
@@ -464,39 +785,52 @@ onMounted(async () => {
   font-size: 10px;
   letter-spacing: 3px;
   font-weight: bold;
+  line-height: 1.7;
 }
 
 .hero h1 {
-  margin: 28px 0;
-  font-size: clamp(42px, 6vw, 76px);
+  max-width: 100%;
+  margin: 26px 0 16px;
+  font-size: clamp(38px, 5vw, 70px);
   line-height: 1.08;
-  letter-spacing: -3px;
-  font-weight: 600;
+  letter-spacing: -2.8px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
-.hero h1 span,
-.about-content h2 span {
-  display: block;
+.hero-headline {
+  max-width: 700px;
+  margin: 0 0 24px;
   color: #35c6d8;
+  font-size: clamp(25px, 3.4vw, 44px);
+  line-height: 1.2;
+  letter-spacing: -1.2px;
+  overflow-wrap: anywhere;
 }
 
-.hero-content > p {
-  max-width: 490px;
+.hero-location {
   color: #929397;
-  line-height: 1.8;
-  font-size: 14px;
+  font-size: 13px;
+  line-height: 1.9;
+}
+
+.hero-location span {
+  color: #35c6d8;
 }
 
 .hero-actions {
   display: flex;
-  gap: 15px;
-  margin-top: 35px;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 30px;
 }
 
 .primary-button,
 .secondary-button {
-  display: inline-block;
-  padding: 15px 21px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 19px;
   border-radius: 5px;
   font-size: 11px;
   font-weight: bold;
@@ -521,65 +855,64 @@ onMounted(async () => {
 
 .secondary-button:hover {
   border-color: #35c6d8;
+  color: #35c6d8;
 }
 
 .hero-decoration {
-  position: absolute;
-  right: 12%;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 350px;
-  height: 350px;
+  position: relative;
+  width: 100%;
+  max-width: 310px;
+  aspect-ratio: 1;
+  justify-self: end;
   display: grid;
   place-items: center;
 }
 
+.hero-photo {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: center;
+  border: 1px solid #35c6d8;
+  border-radius: 50%;
+  box-shadow: 0 0 70px #35c6d815;
+}
+
+.hero-placeholder {
+  position: relative;
+}
+
 .decoration-circle {
   position: absolute;
-  width: 290px;
-  height: 290px;
+  inset: 0;
   border: 1px solid #35c6d855;
   border-radius: 50%;
-  box-shadow: 0 0 100px #35c6d811;
 }
 
 .decoration-letter {
-  font-size: 170px;
-  font-weight: bold;
   color: #35c6d822;
-}
-
-.hero-photo {
-  width: 290px;
-  height: 290px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 1px solid #35c6d8;
-}
-
-.hero-decoration > span {
-  position: absolute;
-  bottom: -5px;
-  color: #777981;
-  font-size: 8px;
-  letter-spacing: 3px;
-  white-space: nowrap;
+  font-size: clamp(90px, 12vw, 150px);
+  font-weight: bold;
 }
 
 .hero-bottom {
   position: absolute;
-  bottom: 30px;
-  left: 10%;
-  right: 10%;
+  bottom: 27px;
+  left: 8%;
+  right: 8%;
   display: flex;
   justify-content: space-between;
+  gap: 15px;
   color: #66686e;
   font-size: 9px;
   letter-spacing: 2px;
 }
 
+/* PROYECTOS */
+
 .projects-section {
-  padding: 110px 10%;
+  padding: 100px 10%;
   background: #18191c;
 }
 
@@ -588,57 +921,40 @@ onMounted(async () => {
   justify-content: space-between;
   align-items: flex-end;
   gap: 20px;
+  margin-bottom: 45px;
 }
 
 .section-header h2 {
   margin: 18px 0 12px;
-  font-size: 42px;
+  font-size: clamp(34px, 4vw, 46px);
   letter-spacing: -2px;
 }
 
-.section-header h2 span {
+.section-header h2 span,
+.career-header h2 span,
+.contact-section h2 span,
+.about-content h2 span {
   color: #35c6d8;
 }
 
 .section-header p {
   color: #929397;
   font-size: 13px;
+  line-height: 1.7;
 }
 
 .project-counter {
   color: #35c6d8;
   font-size: 10px;
   letter-spacing: 2px;
-}
-
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 40px 0;
-}
-
-.filters button {
-  padding: 10px 17px;
-  background: transparent;
-  border: 1px solid #35363b;
-  border-radius: 30px;
-  color: #929397;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.filters button.selected,
-.filters button:hover {
-  background: #203b40;
-  border-color: #35c6d8;
-  color: #35c6d8;
+  white-space: nowrap;
 }
 
 .project-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 40px 25px;
+  gap: 42px 25px;
+  align-items: start;
 }
 
 .project-card {
@@ -646,20 +962,21 @@ onMounted(async () => {
   min-width: 0;
   color: inherit;
   text-decoration: none;
-  cursor: pointer;
 }
 
 .project-image {
-  height: 330px;
   position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
   overflow: hidden;
   background: #202125;
-  border-radius: 7px;
+  border-radius: 8px;
 }
 
 .project-image img {
   width: 100%;
   height: 100%;
+  display: block;
   object-fit: cover;
   transition: transform .5s;
 }
@@ -692,8 +1009,8 @@ onMounted(async () => {
 
 .view-project {
   position: absolute;
-  right: 15px;
   top: 15px;
+  right: 15px;
   padding: 10px 13px;
   background: #35c6d8;
   color: #11191b;
@@ -712,26 +1029,43 @@ onMounted(async () => {
 }
 
 .project-info {
-  padding: 19px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 20px 2px 5px;
 }
 
-.project-meta {
-  display: flex;
-  justify-content: space-between;
+.project-year {
+  margin-bottom: 11px;
   color: #35c6d8;
-  font-size: 10px;
-  margin-bottom: 12px;
+  font-size: 11px;
 }
 
 .project-info h3 {
-  font-size: 20px;
-  margin-bottom: 10px;
+  width: 100%;
+  margin: 0;
+  color: #f1f2f3;
+  font-size: clamp(19px, 2vw, 23px);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
-.project-info p {
-  color: #929397;
-  font-size: 12px;
+.project-role {
+  width: 100%;
+  margin-top: 10px;
+  color: #35c6d8;
+  font-size: 11px;
   line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.project-description {
+  width: 100%;
+  margin-top: 13px;
+  color: #929397;
+  font-size: 13px;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
 }
 
 .empty-projects {
@@ -754,14 +1088,14 @@ onMounted(async () => {
 }
 
 .empty-projects p {
+  max-width: 350px;
   color: #929397;
   font-size: 12px;
-  max-width: 350px;
   line-height: 1.7;
 }
 
 .loading {
-  min-height: 260px;
+  min-height: 240px;
   display: grid;
   place-items: center;
   color: #929397;
@@ -771,126 +1105,213 @@ onMounted(async () => {
   color: #ff8585;
 }
 
+/* SOBRE MÍ */
+
 .about-section {
-  padding: 120px 12%;
-  display: grid;
-  grid-template-columns: minmax(200px, 0.8fr) 1.2fr;
-  align-items: center;
-  gap: 75px;
+  padding: 105px 12%;
 }
 
-.about-image img,
-.about-placeholder {
-  width: 100%;
-  max-width: 330px;
-  aspect-ratio: 1;
-  border-radius: 9px;
-  object-fit: cover;
-}
-
-.about-placeholder {
-  display: grid;
-  place-items: center;
-  background: #18191c;
-  border: 1px solid #35c6d855;
-  color: #35c6d8;
-  font-size: 110px;
-  font-weight: bold;
+.about-content {
+  max-width: 950px;
+  margin: auto;
 }
 
 .about-content h2 {
-  margin: 22px 0;
-  font-size: clamp(35px, 5vw, 58px);
+  margin: 20px 0 28px;
+  font-size: clamp(36px, 5vw, 58px);
   letter-spacing: -2px;
 }
 
-.about-content h3 {
-  color: #35c6d8;
+.biography {
+  max-width: 850px;
+  color: #b0b1b6;
   font-size: 15px;
-  margin-bottom: 18px;
+  line-height: 2;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
-.about-content > p {
-  color: #929397;
-  line-height: 1.9;
-  font-size: 14px;
-  white-space: pre-line;
+.skills-section {
+  margin-top: 45px;
+  padding-top: 30px;
+  border-top: 1px solid #292a2e;
+}
+
+.skills-eyebrow {
+  color: #35c6d8;
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+.skills-section h3 {
+  margin: 13px 0 20px;
+  color: #f1f2f3;
+  font-size: 19px;
 }
 
 .skills {
   display: flex;
   flex-wrap: wrap;
   gap: 9px;
-  margin-top: 25px;
 }
 
-.skills span {
-  padding: 9px 12px;
+.skills span,
+.career-skills span {
+  padding: 9px 13px;
   border: 1px solid #35363b;
   border-radius: 20px;
   color: #35c6d8;
   font-size: 10px;
 }
 
-.about-content .location {
-  margin-top: 24px;
-  font-size: 11px;
-}
+/* EXPERIENCIA */
 
-.location span {
-  color: #35c6d8;
-}
-
-.social-section {
-  padding: 65px 12%;
+.career-section {
+  padding: 90px 10%;
   background: #18191c;
 }
 
-.social-links {
+.career-header {
+  margin-bottom: 35px;
+}
+
+.career-header h2,
+.contact-section h2 {
+  margin: 16px 0;
+  font-size: clamp(32px, 4vw, 48px);
+  letter-spacing: -1.5px;
+}
+
+.career-header > p,
+.contact-section > p {
+  color: #929397;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.career-list {
+  max-width: 1050px;
+}
+
+.career-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(0, 3fr);
+  gap: 35px;
+  padding: 30px 0;
+  border-top: 1px solid #35363b;
+}
+
+.career-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  color: #aeb3ba;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.career-body {
+  min-width: 0;
+}
+
+.career-body h3 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+
+.career-company {
+  margin-bottom: 15px;
+  color: #35c6d8;
+  font-size: 13px;
+}
+
+.career-description {
+  color: #b6bac1;
+  font-size: 13px;
+  line-height: 1.9;
+  white-space: pre-line;
+}
+
+.career-skills {
   display: flex;
   flex-wrap: wrap;
-  gap: 30px;
-  margin-top: 25px;
+  gap: 8px;
+  margin-top: 18px;
 }
 
-.social-links a {
-  color: #d0d0d0;
-  font-size: 13px;
-  text-decoration: none;
-}
-
-.social-links a:hover {
-  color: #35c6d8;
-}
+/* CONTACTO */
 
 .contact-section {
-  padding: 100px 20px;
-  background: #18191c;
-  text-align: center;
+  padding: 100px 10%;
+  background: #111214;
 }
 
 .contact-section h2 {
-  margin: 23px 0 15px;
-  font-size: 37px;
+  margin-bottom: 15px;
 }
 
-.contact-section p {
-  margin-bottom: 30px;
+.contact-section > p {
+  margin-bottom: 32px;
+}
+
+.contact-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, 245px), 1fr)
+  );
+  gap: 14px;
+}
+
+.contact-card {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid #35363b;
+  border-radius: 9px;
+  background: #18191c;
+  color: #f1f2f3;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: .2s;
+}
+
+.contact-card:hover,
+.contact-card:focus-visible {
+  border-color: #35c6d8;
+  background: #1b2023;
+  transform: translateY(-2px);
+}
+
+.contact-label {
   color: #929397;
-  font-size: 13px;
+  font-size: 9px;
+  letter-spacing: 1.5px;
 }
 
-.contact-placeholder {
-  color: #777981;
-  font-size: 12px;
+.contact-card strong {
+  font-size: 15px;
+  line-height: 1.6;
 }
+
+.contact-action {
+  color: #35c6d8;
+  font-size: 11px;
+}
+
+/* FOOTER */
 
 .footer {
   padding: 30px 8%;
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 15px;
   flex-wrap: wrap;
+  border-top: 1px solid #292a2e;
   color: #777981;
   font-size: 9px;
   letter-spacing: 1px;
@@ -901,62 +1322,87 @@ onMounted(async () => {
   text-decoration: none;
 }
 
-@media(max-width: 800px) {
-  .nav-links {
-    gap: 15px;
+/* RESPONSIVE */
+
+@media (max-width: 1050px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) 240px;
+    gap: 35px;
+    padding-left: 6%;
+    padding-right: 6%;
+  }
+
+  .hero h1 {
+    font-size: clamp(37px, 5vw, 55px);
   }
 
   .hero-decoration {
-    opacity: .25;
-    right: -100px;
+    max-width: 240px;
   }
 
-  .project-image {
-    height: 260px;
-  }
-
-  .about-section {
-    gap: 35px;
-    padding: 85px 8%;
+  .projects-section,
+  .career-section,
+  .contact-section {
+    padding-left: 6%;
+    padding-right: 6%;
   }
 }
 
-@media(max-width: 600px) {
+@media (max-width: 700px) {
   .navbar {
-    height: auto;
     min-height: 75px;
     padding: 15px 20px;
     flex-wrap: wrap;
-    gap: 15px;
+    gap: 16px;
   }
 
   .nav-links {
     order: 3;
     width: 100%;
-    justify-content: space-between;
-    gap: 8px;
+    justify-content: flex-start;
+    overflow-x: auto;
+    padding: 5px 0;
+    gap: 20px;
   }
 
   .nav-links a {
-    font-size: 10px;
+    white-space: nowrap;
   }
 
   .admin-link {
-    font-size: 9px;
+    margin-left: auto;
   }
 
   .hero {
-    min-height: 550px;
-    padding: 60px 25px;
+    min-height: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 30px;
+    padding: 65px 25px 90px;
   }
 
   .hero h1 {
-    letter-spacing: -2px;
+    max-width: 100%;
+    font-size: clamp(37px, 9vw, 55px);
+    letter-spacing: -1.8px;
+  }
+
+  .hero-headline {
+    font-size: clamp(24px, 6vw, 34px);
+  }
+
+  .hero-decoration {
+    width: 170px;
+    max-width: 170px;
+    align-self: center;
+    justify-self: center;
   }
 
   .hero-bottom {
     left: 25px;
     right: 25px;
+    bottom: 25px;
     font-size: 7px;
   }
 
@@ -970,30 +1416,70 @@ onMounted(async () => {
   }
 
   .section-header h2 {
-    font-size: 35px;
+    font-size: 36px;
   }
 
   .project-grid {
     grid-template-columns: 1fr;
+    gap: 28px;
   }
 
   .project-image {
-    height: 270px;
+    aspect-ratio: 16 / 10;
+  }
+
+  .project-info {
+    padding-top: 16px;
+  }
+
+  .project-info h3 {
+    font-size: 21px;
+  }
+
+  .view-project {
+    opacity: 1;
+    transform: none;
   }
 
   .about-section {
-    grid-template-columns: 1fr;
     padding: 75px 25px;
   }
 
-  .about-image img,
-  .about-placeholder {
-    max-width: 260px;
-    margin: auto;
+  .career-section,
+  .contact-section {
+    padding: 70px 25px;
   }
 
-  .contact-section h2 {
-    font-size: 29px;
+  .career-row {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .footer {
+    padding: 25px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 390px) {
+  .hero {
+    padding-left: 19px;
+    padding-right: 19px;
+  }
+
+  .hero h1 {
+    font-size: 36px;
+  }
+
+  .hero-bottom {
+    left: 19px;
+    right: 19px;
+  }
+
+  .projects-section {
+    padding-left: 18px;
+    padding-right: 18px;
   }
 }
 </style>

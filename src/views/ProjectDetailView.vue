@@ -1,53 +1,97 @@
+
 <template>
   <main class="detail-page">
+
+    <!-- NAVEGACIÓN -->
     <nav class="detail-nav">
       <RouterLink to="/" class="brand">
         <span class="brand-mark">J.</span>
         <span>PORTFOLIO</span>
       </RouterLink>
-      <RouterLink to="/#proyectos" class="back-link">← Volver a proyectos</RouterLink>
+
+      <RouterLink to="/#proyectos" class="back-link">
+        ← Volver a proyectos
+      </RouterLink>
     </nav>
 
-    <div v-if="loading" class="state-message">Cargando proyecto...</div>
+    <!-- ESTADOS -->
+    <div v-if="loading" class="state-message">
+      Cargando proyecto...
+    </div>
 
     <div v-else-if="error" class="state-message">
       <h2>Proyecto no disponible</h2>
       <p>{{ error }}</p>
-      <RouterLink to="/" class="back-button">Volver al portafolio</RouterLink>
+
+      <RouterLink to="/" class="back-button">
+        Volver al portafolio
+      </RouterLink>
     </div>
 
+    <!-- PROYECTO -->
     <template v-else-if="project">
-      <header class="project-hero" :class="{ 'hero-no-cover': !project.cover_image_url }">
+
+      <!-- PORTADA -->
+      <header
+        class="project-hero"
+        :class="{ 'hero-no-cover': !project.cover_image_url }"
+      >
         <div class="hero-content">
           <h1>{{ project.title }}</h1>
-          <p
-            v-if="displayDescription"
-            :style="{ textAlign: aboutAlignment }"
-          >
+
+          <p v-if="displayDescription">
             {{ displayDescription }}
           </p>
-          <div v-if="project.project_year || project.role" class="project-meta">
-            <span v-if="project.project_year">{{ project.project_year }}</span>
-            <span v-if="project.role">{{ project.role }}</span>
+
+          <div
+            v-if="project.project_year || project.role"
+            class="project-meta"
+          >
+            <span v-if="project.project_year">
+              {{ project.project_year }}
+            </span>
+
+            <span v-if="project.role">
+              {{ project.role }}
+            </span>
           </div>
         </div>
 
-        <div v-if="project.cover_image_url" class="hero-cover">
-          <img :src="project.cover_image_url" :alt="project.title">
+        <div
+          v-if="project.cover_image_url"
+          class="hero-cover"
+        >
+          <img
+            :src="project.cover_image_url"
+            :alt="project.title"
+          />
         </div>
       </header>
 
-      <section v-if="hasOverview" class="project-content">
+      <!-- INFORMACIÓN GENERAL -->
+      <section
+        v-if="hasOverview"
+        class="project-content"
+      >
         <div v-if="displayLongDescription" class="description-section">
           <span class="eyebrow">SOBRE EL PROYECTO</span>
-          <h2>Una mirada al proceso<span>.</span></h2>
-          <p class="description" :style="{ textAlign: aboutAlignment }">
+
+          <h2>
+            Una mirada al proceso<span>.</span>
+          </h2>
+
+          <p class="description">
             {{ displayLongDescription }}
           </p>
         </div>
 
         <aside
-          v-if="project.role || project.project_year || project.tools.length || project.project_url"
+          v-if="
+            project.role ||
+            project.project_year ||
+            project.tools.length ||
+            project.project_url
+          "
           class="project-information"
         >
           <div v-if="project.role" class="info-item">
@@ -62,8 +106,14 @@
 
           <div v-if="project.tools.length" class="info-item">
             <span>HERRAMIENTAS</span>
+
             <div class="tools">
-              <span v-for="tool in project.tools" :key="tool">{{ tool }}</span>
+              <span
+                v-for="tool in project.tools"
+                :key="tool"
+              >
+                {{ tool }}
+              </span>
             </div>
           </div>
 
@@ -79,28 +129,49 @@
         </aside>
       </section>
 
-      <section v-if="hasContentBlocks" class="dynamic-content-section">
-        <ProjectContentRenderer :model-value="project.content_blocks" />
+      <!-- CONTENIDO NARRATIVO -->
+      <section
+        v-if="hasContentBlocks"
+        class="dynamic-content-section"
+      >
+        <ProjectContentRenderer
+          :model-value="project.content_blocks"
+        />
       </section>
 
-      <section v-if="!hasContentBlocks && project.gallery_urls.length" class="gallery-section">
+      <!-- GALERÍA ANTIGUA -->
+      <section
+        v-if="!hasContentBlocks && project.gallery_urls.length"
+        class="gallery-section"
+      >
         <div class="section-heading">
           <span class="eyebrow">GALERÍA</span>
-          <h2>Detalles del proyecto<span>.</span></h2>
+
+          <h2>
+            Detalles del proyecto<span>.</span>
+          </h2>
         </div>
+
         <div class="gallery">
           <img
-            v-for="(image,index) in project.gallery_urls"
+            v-for="(image, index) in project.gallery_urls"
             :key="image"
             :src="image"
-            :alt="`${project.title} - imagen ${index+1}`"
+            :alt="`${project.title} - imagen ${index + 1}`"
             loading="lazy"
-          >
+          />
         </div>
       </section>
 
-      <section v-if="!hasContentBlocks && legacyVideo" class="video-section">
-        <h2>En movimiento<span>.</span></h2>
+      <!-- VIDEO ANTIGUO -->
+      <section
+        v-if="!hasContentBlocks && legacyVideo"
+        class="video-section"
+      >
+        <h2>
+          En movimiento<span>.</span>
+        </h2>
+
         <div class="video-container">
           <iframe
             v-if="legacyVideo.type === 'embed'"
@@ -108,75 +179,124 @@
             title="Video del proyecto"
             allowfullscreen
           ></iframe>
-          <video v-else :src="legacyVideo.url" controls playsinline preload="metadata"></video>
+
+          <video
+            v-else
+            :src="legacyVideo.url"
+            controls
+            playsinline
+            preload="metadata"
+          ></video>
         </div>
       </section>
 
+      <!-- FINAL DEL PROYECTO -->
       <section class="detail-contact">
         <span class="eyebrow">FIN DEL PROYECTO</span>
-        <h2>Gracias por explorar mi trabajo.</h2>
-        <RouterLink to="/#proyectos" class="back-button">
+
+        <h2>
+          Gracias por explorar mi trabajo.
+        </h2>
+
+        <button
+          type="button"
+          class="back-button explore-button"
+          @click="exploreMoreProjects"
+        >
           ← Explorar más proyectos
-        </RouterLink>
+        </button>
       </section>
+
     </template>
 
+    <!-- FOOTER -->
     <footer class="footer">
       <span>J. PORTFOLIO © 2026</span>
-      <span>DISEÑADO Y DESARROLLADO CON CURIOSIDAD.</span>
+
+      <span>
+        DISEÑADO Y DESARROLLADO CON CURIOSIDAD.
+      </span>
     </footer>
+
   </main>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import {
+  ref,
+  computed,
+  onMounted,
+  watch,
+  nextTick
+} from 'vue'
+
+import {
+  useRoute,
+  useRouter
+} from 'vue-router'
+
 import { supabase } from '../lib/supabase'
+
 import ProjectContentRenderer from '../components/project-builder/ProjectContentRenderer.vue'
 
+// --------------------------------------------------
+// CONFIGURACIÓN
+// --------------------------------------------------
+
 const route = useRoute()
+const router = useRouter()
+
+// --------------------------------------------------
+// ESTADOS
+// --------------------------------------------------
+
 const project = ref(null)
 const loading = ref(true)
 const error = ref('')
 
-const displayDescription = computed(() =>
-  cleanText(project.value?.short_description) ||
-  cleanText(project.value?.description)
-)
+// --------------------------------------------------
+// INFORMACIÓN DEL PROYECTO
+// --------------------------------------------------
 
-const displayLongDescription = computed(() =>
-  cleanText(project.value?.description)
-)
-
-const aboutAlignment = computed(() => {
-  const value = project.value?.content_blocks?.aboutAlignment
-  return ['left', 'center', 'right', 'justify'].includes(value)
-    ? value
-    : 'justify'
+const displayDescription = computed(() => {
+  return (
+    cleanText(project.value?.short_description) ||
+    cleanText(project.value?.description)
+  )
 })
 
-const hasContentBlocks = computed(() =>
-  Array.isArray(project.value?.content_blocks?.blocks) &&
-  project.value.content_blocks.blocks.length > 0
-)
+const displayLongDescription = computed(() => {
+  return cleanText(project.value?.description)
+})
 
-const hasOverview = computed(() =>
-  Boolean(
+const hasContentBlocks = computed(() => {
+  return (
+    Array.isArray(project.value?.content_blocks?.blocks) &&
+    project.value.content_blocks.blocks.length > 0
+  )
+})
+
+const hasOverview = computed(() => {
+  return Boolean(
     displayLongDescription.value ||
     project.value?.role ||
     project.value?.project_year ||
     project.value?.tools?.length ||
     project.value?.project_url
   )
-)
+})
 
-const safeExternalUrl = computed(() =>
-  safeUrl(project.value?.project_url)
-)
+const safeExternalUrl = computed(() => {
+  return safeUrl(project.value?.project_url)
+})
 
-const legacyVideo = computed(() =>
-  videoSource(project.value?.video_url)
-)
+const legacyVideo = computed(() => {
+  return videoSource(project.value?.video_url)
+})
+
+// --------------------------------------------------
+// UTILIDADES
+// --------------------------------------------------
 
 function cleanText(value) {
   return String(value ?? '').trim()
@@ -187,21 +307,34 @@ function safeUrl(value) {
 
   try {
     const url = new URL(value)
-    return ['http:', 'https:'].includes(url.protocol) ? url.href : ''
+
+    return ['http:', 'https:'].includes(url.protocol)
+      ? url.href
+      : ''
   } catch {
     return ''
   }
 }
 
+// --------------------------------------------------
+// VIDEOS
+// --------------------------------------------------
+
 function videoSource(value) {
   const safe = safeUrl(value)
+
   if (!safe) return null
 
   try {
     const url = new URL(safe)
 
-    if (['youtu.be', 'www.youtu.be'].includes(url.hostname)) {
-      const id = url.pathname.split('/').filter(Boolean)[0]
+    if (
+      ['youtu.be', 'www.youtu.be'].includes(url.hostname)
+    ) {
+      const id = url.pathname
+        .split('/')
+        .filter(Boolean)[0]
+
       return id
         ? {
             type: 'embed',
@@ -210,7 +343,9 @@ function videoSource(value) {
         : null
     }
 
-    if (['youtube.com', 'www.youtube.com'].includes(url.hostname)) {
+    if (
+      ['youtube.com', 'www.youtube.com'].includes(url.hostname)
+    ) {
       const id = url.searchParams.get('v')
 
       if (id) {
@@ -221,12 +356,19 @@ function videoSource(value) {
       }
 
       if (url.pathname.startsWith('/embed/')) {
-        return { type: 'embed', url: safe }
+        return {
+          type: 'embed',
+          url: safe
+        }
       }
     }
 
-    if (['vimeo.com', 'www.vimeo.com'].includes(url.hostname)) {
-      const id = url.pathname.split('/').filter(Boolean)[0]
+    if (
+      ['vimeo.com', 'www.vimeo.com'].includes(url.hostname)
+    ) {
+      const id = url.pathname
+        .split('/')
+        .filter(Boolean)[0]
 
       return /^\d+$/.test(id)
         ? {
@@ -237,14 +379,22 @@ function videoSource(value) {
     }
 
     if (/\.(mp4|webm|ogg)$/i.test(url.pathname)) {
-      return { type: 'file', url: safe }
+      return {
+        type: 'file',
+        url: safe
+      }
     }
 
     return null
+
   } catch {
     return null
   }
 }
+
+// --------------------------------------------------
+// CARGAR PROYECTO
+// --------------------------------------------------
 
 async function loadProject() {
   loading.value = true
@@ -265,35 +415,93 @@ async function loadProject() {
     if (queryError) throw queryError
 
     if (!data) {
-      error.value = 'Este proyecto no existe o no está publicado.'
+      error.value =
+        'Este proyecto no existe o no está publicado.'
+
       return
     }
 
     project.value = {
       ...data,
+
       gallery_urls: Array.isArray(data.gallery_urls)
         ? data.gallery_urls.filter(Boolean)
         : [],
+
       tools: Array.isArray(data.tools)
         ? data.tools.map(cleanText).filter(Boolean)
         : [],
+
       content_blocks:
         data.content_blocks &&
         typeof data.content_blocks === 'object' &&
         Array.isArray(data.content_blocks.blocks)
           ? data.content_blocks
-          : { version: 1, blocks: [] }
+          : {
+              version: 1,
+              blocks: []
+            }
     }
+
   } catch (err) {
     console.error('Error cargando proyecto:', err)
+
     error.value = 'No fue posible cargar el proyecto.'
+
   } finally {
     loading.value = false
   }
 }
 
+// --------------------------------------------------
+// VOLVER A INICIO DESDE ARRIBA
+// --------------------------------------------------
+
+async function exploreMoreProjects() {
+  try {
+    // Navegar a la página principal sin hash.
+    await router.push({
+      path: '/',
+      hash: ''
+    })
+
+    // Esperar a que Vue actualice la página.
+    await nextTick()
+
+    // Reiniciar el desplazamiento.
+    window.scrollTo({
+      top: 0,
+      left: 0,
+      behavior: 'instant'
+    })
+
+    // Segunda comprobación tras el siguiente frame.
+    requestAnimationFrame(() => {
+      window.scrollTo({
+        top: 0,
+        left: 0,
+        behavior: 'instant'
+      })
+    })
+
+  } catch (err) {
+    console.error('Error volviendo al inicio:', err)
+
+    // Alternativa segura.
+    window.location.assign('/')
+  }
+}
+
+// --------------------------------------------------
+// INICIALIZACIÓN
+// --------------------------------------------------
+
 onMounted(loadProject)
-watch(() => route.params.slug, loadProject)
+
+watch(
+  () => route.params.slug,
+  loadProject
+)
 </script>
 
 <style scoped>
@@ -303,6 +511,8 @@ watch(() => route.params.slug, loadProject)
   color: #f1f2f3;
   font-family: Arial, sans-serif;
 }
+
+/* NAVEGACIÓN */
 
 .detail-nav {
   min-height: 80px;
@@ -345,6 +555,8 @@ watch(() => route.params.slug, loadProject)
   color: #35c6d8;
 }
 
+/* PORTADA */
+
 .project-hero {
   padding: 90px 10%;
   display: grid;
@@ -368,7 +580,6 @@ watch(() => route.params.slug, loadProject)
   color: #929397;
   font-size: 14px;
   line-height: 1.8;
-  white-space: pre-line;
 }
 
 .project-meta {
@@ -392,6 +603,8 @@ watch(() => route.params.slug, loadProject)
   max-height: 550px;
   object-fit: cover;
 }
+
+/* INFORMACIÓN */
 
 .project-content {
   display: grid;
@@ -420,8 +633,6 @@ watch(() => route.params.slug, loadProject)
   font-size: 14px;
   line-height: 2;
   white-space: pre-line;
-  text-justify: inter-word;
-  overflow-wrap: anywhere;
 }
 
 .project-information {
@@ -468,10 +679,14 @@ watch(() => route.params.slug, loadProject)
   text-decoration: none;
 }
 
+/* CONTENIDO NARRATIVO */
+
 .dynamic-content-section {
   padding: 65px 10%;
   background: #111214;
 }
+
+/* GALERÍA ANTIGUA */
 
 .gallery-section,
 .video-section {
@@ -489,6 +704,7 @@ watch(() => route.params.slug, loadProject)
 }
 
 .gallery img {
+  display: block;
   width: 100%;
   height: auto;
   max-height: 650px;
@@ -496,6 +712,8 @@ watch(() => route.params.slug, loadProject)
   background: #18191c;
   border-radius: 7px;
 }
+
+/* VIDEO */
 
 .video-section {
   background: #18191c;
@@ -519,6 +737,8 @@ watch(() => route.params.slug, loadProject)
   border: 0;
 }
 
+/* FINAL DEL PROYECTO */
+
 .detail-contact {
   padding: 110px 20px;
   text-align: center;
@@ -532,17 +752,28 @@ watch(() => route.params.slug, loadProject)
 .back-button {
   display: inline-block;
   padding: 14px 20px;
+  border: none;
   border-radius: 5px;
   background: #35c6d8;
   color: #11191b;
+  font-family: inherit;
   font-size: 11px;
   font-weight: bold;
   text-decoration: none;
+  cursor: pointer;
+  transition: background .2s, transform .2s;
 }
 
 .back-button:hover {
   background: #83e5ed;
+  transform: translateY(-2px);
 }
+
+.explore-button {
+  margin-top: 0;
+}
+
+/* ESTADOS */
 
 .state-message {
   min-height: 65vh;
@@ -551,14 +782,16 @@ watch(() => route.params.slug, loadProject)
   justify-content: center;
   align-items: center;
   gap: 15px;
+  padding: 30px;
   color: #929397;
   text-align: center;
-  padding: 30px;
 }
 
 .state-message h2 {
   color: white;
 }
+
+/* FOOTER */
 
 .footer {
   display: flex;
@@ -572,7 +805,9 @@ watch(() => route.params.slug, loadProject)
   letter-spacing: 1px;
 }
 
-@media(max-width:750px) {
+/* RESPONSIVE */
+
+@media (max-width: 750px) {
   .project-hero,
   .project-content {
     grid-template-columns: 1fr;
@@ -604,7 +839,7 @@ watch(() => route.params.slug, loadProject)
   }
 }
 
-@media(max-width:450px) {
+@media (max-width: 450px) {
   .detail-nav {
     padding: 0 5%;
   }
