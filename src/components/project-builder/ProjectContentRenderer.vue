@@ -1,9 +1,6 @@
 
 <template>
-  <article
-    v-if="visibleBlocks.length"
-    class="content-renderer"
-  >
+  <article v-if="visibleBlocks.length" class="content-renderer">
     <section
       v-for="block in visibleBlocks"
       :key="block.id"
@@ -15,106 +12,83 @@
       :style="blockStyle(block)"
     >
 
-      <!-- =====================================
-           TEXTO
-      ====================================== -->
+      <!-- TEXTO -->
       <template v-if="block.type === 'text'">
-
         <div class="text-content">
-
-          <h2 v-if="field(block, 'heading')">
+          <h2 v-if="field(block, 'heading')" class="aligned-title">
             {{ field(block, 'heading') }}
           </h2>
 
-          <h3 v-if="field(block, 'subtitle')">
+          <h3 v-if="field(block, 'subtitle')" class="aligned-title">
             {{ field(block, 'subtitle') }}
           </h3>
 
           <p
-            v-for="(paragraph, index) in paragraphs(
-              field(block, 'body')
-            )"
+            v-for="(paragraph, index) in paragraphs(field(block, 'body'))"
             :key="index"
+            class="aligned-body"
           >
             {{ paragraph }}
           </p>
-
         </div>
       </template>
 
-      <!-- =====================================
-           IMAGEN INDIVIDUAL
-      ====================================== -->
+      <!-- IMAGEN -->
       <template v-else-if="block.type === 'image'">
-
-        <figure
-          v-if="text(block.data.url)"
-          class="image-layout"
-        >
-          <img
-            :src="block.data.url"
-            :alt="field(block, 'alt') || field(block, 'caption')"
-            loading="lazy"
-          />
-
-          <figcaption v-if="field(block, 'caption')">
-            {{ field(block, 'caption') }}
-          </figcaption>
-        </figure>
-
-      </template>
-
-      <!-- =====================================
-           GALERÍA
-      ====================================== -->
-      <template v-else-if="block.type === 'gallery'">
-
         <div
-          v-if="galleryImages(block.data.images).length"
-          class="gallery"
-          :class="`gallery-${block.data.layout || 'grid'}`"
+          v-if="hasBlockImage(block)"
+          class="single-image-container"
+          :style="imageLayoutStyle(block)"
         >
-
-          <figure
-            v-for="image in galleryImages(block.data.images)"
-            :key="image.id || image.url"
-          >
+          <figure class="image-layout" :class="`image-align-${imageAlignment(block)}`">
             <img
-              :src="image.url"
-              :alt="galleryField(block, image, 'alt') ||
-                galleryField(block, image, 'caption')"
+              :src="block.data.url"
+              :alt="field(block, 'alt') || field(block, 'caption')"
               loading="lazy"
             />
 
-            <figcaption
-              v-if="galleryField(block, image, 'caption')"
-            >
-              {{ galleryField(block, image, 'caption') }}
+            <figcaption v-if="field(block, 'caption')" class="aligned-body">
+              {{ field(block, 'caption') }}
             </figcaption>
           </figure>
-
         </div>
       </template>
 
-      <!-- =====================================
-           VIDEO
-      ====================================== -->
-      <template v-else-if="block.type === 'video'">
-
-        <div class="video-block">
-
-          <h2
-            v-if="field(block, 'heading')"
-            class="video-title"
+      <!-- GALERÍA -->
+      <template v-else-if="block.type === 'gallery'">
+        <div
+          v-if="fieldEnabled(block, 'images') && galleryImages(block.data.images).length"
+          class="gallery"
+          :class="`gallery-${block.data.layout || 'grid'}`"
+        >
+          <figure
+            v-for="(image, index) in galleryImages(block.data.images)"
+            :key="image.id || index"
           >
+            <img
+              :src="image.url"
+              :alt="galleryField(block, image, 'alt') || galleryField(block, image, 'caption')"
+              loading="lazy"
+            />
+
+            <figcaption v-if="galleryField(block, image, 'caption')" class="aligned-body">
+              {{ galleryField(block, image, 'caption') }}
+            </figcaption>
+          </figure>
+        </div>
+      </template>
+
+      <!-- VIDEO -->
+      <template v-else-if="block.type === 'video'">
+        <div class="video-block">
+          <h2 v-if="field(block, 'heading')" class="video-title aligned-title">
             {{ field(block, 'heading') }}
           </h2>
 
           <div
-            v-if="videoSource(block.data.url)"
+            v-if="fieldEnabled(block, 'url') && videoSource(block.data.url)"
             class="video-wrapper"
           >
-
             <iframe
               v-if="videoSource(block.data.url).type === 'embed'"
               :src="videoSource(block.data.url).url"
@@ -126,121 +100,105 @@
 
             <video
               v-else
-              :src="block.data.url"
+              :src="videoSource(block.data.url).url"
               controls
               playsinline
               preload="metadata"
             ></video>
-
           </div>
 
-          <p
-            v-if="field(block, 'caption')"
-            class="video-caption"
-          >
+          <p v-if="field(block, 'caption')" class="video-caption aligned-body">
             {{ field(block, 'caption') }}
           </p>
-
         </div>
       </template>
 
-      <!-- =====================================
-           TEXTO + IMAGEN
-      ====================================== -->
+      <!-- TEXTO + IMAGEN -->
       <template v-else-if="block.type === 'text_image'">
-
         <div
           class="text-image-layout"
-          :class="`position-${block.data.position || 'left'}`"
+          :class="[
+            `position-${imagePosition(block)}`,
+            `image-align-${imageAlignment(block)}`,
+            {
+              'without-image': !hasBlockImage(block),
+              'without-text': !field(block, 'body')
+            }
+          ]"
+          :style="imageLayoutStyle(block)"
         >
-
-          <!-- TÍTULO SIEMPRE ARRIBA -->
-          <h2
-            v-if="field(block, 'heading')"
-            class="text-image-heading"
-          >
+          <h2 v-if="field(block, 'heading')" class="text-image-heading aligned-title">
             {{ field(block, 'heading') }}
           </h2>
 
-          <!-- IMAGEN Y TEXTO -->
           <div class="text-image-body">
-
-            <!-- IMAGEN -->
-            <figure
-              v-if="text(block.data.url)"
-              class="text-image-media"
-            >
+            <figure v-if="hasBlockImage(block)" class="text-image-media">
               <img
                 :src="block.data.url"
-                :alt="field(block, 'caption')"
+                :alt="field(block, 'alt') || field(block, 'caption')"
                 loading="lazy"
               />
 
-              <figcaption v-if="field(block, 'caption')">
+              <figcaption v-if="field(block, 'caption')" class="aligned-body">
                 {{ field(block, 'caption') }}
               </figcaption>
             </figure>
 
-            <!-- TEXTO -->
-            <div
-              v-if="paragraphs(field(block, 'body')).length"
-              class="text-image-content"
-            >
+            <div v-if="paragraphs(field(block, 'body')).length" class="text-image-content">
               <p
-                v-for="(paragraph, index) in paragraphs(
-                  field(block, 'body')
-                )"
+                v-for="(paragraph, index) in paragraphs(field(block, 'body'))"
                 :key="index"
+                class="aligned-body"
               >
                 {{ paragraph }}
               </p>
             </div>
-
           </div>
-
         </div>
       </template>
 
-      <!-- =====================================
-           CITA
-      ====================================== -->
+      <!-- CITA -->
       <template v-else-if="block.type === 'quote'">
-
         <blockquote class="quote-block">
+          <span v-if="field(block, 'text')" class="quote-mark">“</span>
 
-          <span class="quote-mark">“</span>
-
-          <p v-if="field(block, 'text')">
+          <p v-if="field(block, 'text')" class="aligned-body">
             {{ field(block, 'text') }}
           </p>
 
-          <cite v-if="field(block, 'author')">
+          <cite v-if="field(block, 'author')" class="aligned-title">
             {{ field(block, 'author') }}
           </cite>
-
         </blockquote>
       </template>
 
-      <!-- =====================================
-           ENLACES
-      ====================================== -->
-      <div
-        v-if="validLinks(block.data.links).length"
-        class="block-links"
-      >
+      <!-- BLOQUE DE ENLACE -->
+      <template v-else-if="block.type === 'link'">
+        <div class="external-link-block">
+          <span class="external-link-eyebrow">
+            {{ isEnglish ? 'EXTERNAL RESOURCE' : 'RECURSO EXTERNO' }}
+          </span>
 
-        <a
-          v-for="link in validLinks(block.data.links)"
-          :key="link.id"
-          :href="safeLink(link.url)"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {{ linkField(block, link) }}
-          <span>↗</span>
-        </a>
+          <h2 v-if="field(block, 'heading')" class="external-link-title aligned-title">
+            {{ field(block, 'heading') }}
+          </h2>
 
-      </div>
+          <p v-if="field(block, 'description')" class="external-link-description aligned-body">
+            {{ field(block, 'description') }}
+          </p>
+
+          <a
+            v-if="safeLink(field(block, 'url'))"
+            :href="safeLink(field(block, 'url'))"
+            class="external-link-button"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {{ isEnglish ? 'View link' : 'Ver enlace' }}
+            <span>↗</span>
+          </a>
+        </div>
+      </template>
 
     </section>
   </article>
@@ -249,192 +207,157 @@
 <script setup>
 import { computed } from 'vue'
 
-// --------------------------------------------------
-// PROPIEDADES
-// --------------------------------------------------
-
 const props = defineProps({
   modelValue: {
     type: Object,
-    default: () => ({
-      version: 1,
-      blocks: []
-    })
+    default: () => ({ version: 2, blocks: [] })
   },
-
   locale: {
     type: String,
     default: 'es'
   },
-
   translations: {
     type: Object,
     default: () => ({})
   }
 })
 
-// --------------------------------------------------
+// ==================================================
 // UTILIDADES
-// --------------------------------------------------
+// ==================================================
 
 function text(value) {
-  return (
-    typeof value === 'string' &&
-    value.trim().length > 0
-  )
+  return typeof value === 'string' && value.trim().length > 0
 }
 
 function clean(value) {
   return String(value ?? '').trim()
 }
 
+function safeObject(value) {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value
+    : {}
+}
+
 function paragraphs(value) {
   return String(value ?? '')
-    .split(/\n{2,}/)
+    .replace(/\r\n?/g, '\n')
+    .split(/\n[ \t]*\n+/)
     .map(item => item.trim())
     .filter(Boolean)
 }
 
-// --------------------------------------------------
-// OBTENER TRADUCCIONES
-// --------------------------------------------------
+function clampNumber(value, min, max, fallback) {
+  if (value === '' || value == null) return fallback
 
-const isEnglish = computed(() => {
-  return props.locale === 'en'
-})
+  const number = Number(value)
+  if (!Number.isFinite(number)) return fallback
 
-const englishTranslations = computed(() => {
-  return props.translations?.en || {}
-})
-
-const translatedBlocks = computed(() => {
-  return englishTranslations.value.blocks || {}
-})
-
-/*
-  Busca la traducción por el ID del bloque.
-
-  Ejemplo:
-  translations.en.blocks["block-001"].heading
-*/
-
-function blockTranslation(block) {
-  if (!block?.id || !isEnglish.value) {
-    return {}
-  }
-
-  return translatedBlocks.value[block.id] || {}
+  return Math.min(max, Math.max(min, Math.round(number)))
 }
 
-/*
-  Prioridad:
-  1. Traducción inglesa guardada.
-  2. Texto original en español.
+// ==================================================
+// IDIOMA
+// ==================================================
 
-  Nunca se muestra un campo vacío si existe
-  su versión original.
-*/
+const isEnglish = computed(() => props.locale === 'en')
+
+const englishTranslations = computed(() =>
+  safeObject(props.translations?.en)
+)
+
+const translatedBlocks = computed(() =>
+  englishTranslations.value.blocks || {}
+)
+
+function findTranslation(collection, id) {
+  if (!collection || !id) return {}
+
+  if (Array.isArray(collection)) {
+    return collection.find(item => item?.id === id) || {}
+  }
+
+  return safeObject(collection[id])
+}
+
+function blockTranslation(block) {
+  if (!isEnglish.value || !block?.id) return {}
+
+  return findTranslation(translatedBlocks.value, block.id)
+}
+
+// ==================================================
+// CAMPOS
+// ==================================================
+
+function fieldEnabled(block, key) {
+  return block?.data?.enabledFields?.[key] !== false
+}
 
 function field(block, key) {
+  if (!fieldEnabled(block, key)) return ''
+
   const translation = blockTranslation(block)
 
-  const translatedValue = translation[key]
+  const translatedValue =
+    translation[key] ??
+    translation.data?.[key]
 
-  if (text(translatedValue)) {
-    return clean(translatedValue)
-  }
+  if (text(translatedValue)) return clean(translatedValue)
 
   return clean(block?.data?.[key])
 }
 
-// --------------------------------------------------
-// TRADUCCIONES DE GALERÍAS
-// --------------------------------------------------
+// ==================================================
+// ENLACES EXTERNOS
+// ==================================================
+
+function safeLink(value) {
+  if (!text(value)) return ''
+
+  try {
+    const url = new URL(value)
+
+    return ['http:', 'https:'].includes(url.protocol)
+      ? url.href
+      : ''
+  } catch {
+    return ''
+  }
+}
+
+// ==================================================
+// GALERÍAS
+// ==================================================
+
+function galleryImages(images) {
+  if (!Array.isArray(images)) return []
+
+  return images.filter(image => image && text(image.url))
+}
 
 function galleryField(block, image, key) {
   const translation = blockTranslation(block)
 
   const imageTranslations =
-    translation.images || {}
+    translation.images ||
+    translation.data?.images ||
+    {}
 
-  const translatedImage =
-    imageTranslations[image.id] || {}
+  const translatedImage = findTranslation(
+    imageTranslations,
+    image.id
+  )
 
-  if (text(translatedImage[key])) {
-    return clean(translatedImage[key])
-  }
+  if (text(translatedImage[key])) return clean(translatedImage[key])
 
   return clean(image[key])
 }
 
-// --------------------------------------------------
-// TRADUCCIONES DE ENLACES
-// --------------------------------------------------
-
-function linkField(block, link) {
-  const translation = blockTranslation(block)
-
-  const linkTranslations =
-    translation.links || {}
-
-  const translatedLink =
-    linkTranslations[link.id] || {}
-
-  if (text(translatedLink.label)) {
-    return clean(translatedLink.label)
-  }
-
-  return clean(link.label)
-}
-
-// --------------------------------------------------
-// VALIDACIÓN DE ENLACES
-// --------------------------------------------------
-
-function safeLink(value) {
-  if (!text(value)) return null
-
-  try {
-    const url = new URL(value)
-
-    if (!['http:', 'https:'].includes(url.protocol)) {
-      return null
-    }
-
-    return url.href
-
-  } catch {
-    return null
-  }
-}
-
-function validLinks(links) {
-  if (!Array.isArray(links)) return []
-
-  return links.filter(link => {
-    return (
-      link &&
-      text(link.label) &&
-      safeLink(link.url)
-    )
-  })
-}
-
-// --------------------------------------------------
-// GALERÍAS
-// --------------------------------------------------
-
-function galleryImages(images) {
-  if (!Array.isArray(images)) return []
-
-  return images.filter(image => {
-    return image && text(image.url)
-  })
-}
-
-// --------------------------------------------------
+// ==================================================
 // VIDEOS
-// --------------------------------------------------
+// ==================================================
 
 function videoSource(value) {
   if (!text(value)) return null
@@ -442,18 +365,10 @@ function videoSource(value) {
   try {
     const url = new URL(value)
 
-    if (!['http:', 'https:'].includes(url.protocol)) {
-      return null
-    }
+    if (!['http:', 'https:'].includes(url.protocol)) return null
 
-    // YOUTUBE SHORT URL
-    if (
-      url.hostname === 'youtu.be' ||
-      url.hostname === 'www.youtu.be'
-    ) {
-      const id = url.pathname
-        .split('/')
-        .filter(Boolean)[0]
+    if (['youtu.be', 'www.youtu.be'].includes(url.hostname)) {
+      const id = url.pathname.split('/').filter(Boolean)[0]
 
       return id
         ? {
@@ -463,130 +378,185 @@ function videoSource(value) {
         : null
     }
 
-    // YOUTUBE
-    if (
-      url.hostname === 'youtube.com' ||
-      url.hostname === 'www.youtube.com'
-    ) {
-      const id = url.searchParams.get('v')
+    if ([
+      'youtube.com',
+      'www.youtube.com',
+      'm.youtube.com',
+      'youtube-nocookie.com',
+      'www.youtube-nocookie.com'
+    ].includes(url.hostname)) {
+      const parts = url.pathname.split('/').filter(Boolean)
 
-      if (id) {
-        return {
-          type: 'embed',
-          url: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`
-        }
-      }
+      const id =
+        url.searchParams.get('v') ||
+        (['embed', 'shorts', 'live'].includes(parts[0]) ? parts[1] : '')
 
-      if (url.pathname.startsWith('/embed/')) {
-        const embedId = url.pathname
-          .split('/')
-          .filter(Boolean)[1]
-
-        return embedId
-          ? {
-              type: 'embed',
-              url: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(embedId)}`
-            }
-          : null
-      }
-
-      return null
-    }
-
-    // VIMEO
-    if (
-      url.hostname === 'vimeo.com' ||
-      url.hostname === 'www.vimeo.com'
-    ) {
-      const id = url.pathname
-        .split('/')
-        .filter(Boolean)[0]
-
-      return /^\d+$/.test(id)
+      return id
         ? {
             type: 'embed',
-            url: `https://player.vimeo.com/video/${id}`
+            url: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`
           }
         : null
     }
 
-    // ARCHIVOS
-    if (/\.(mp4|webm|ogg)$/i.test(url.pathname)) {
-      return {
-        type: 'file',
-        url: value
-      }
+    if ([
+      'vimeo.com',
+      'www.vimeo.com',
+      'player.vimeo.com'
+    ].includes(url.hostname)) {
+      const id = url.pathname.split('/').find(part => /^\d+$/.test(part))
+
+      return id
+        ? { type: 'embed', url: `https://player.vimeo.com/video/${id}` }
+        : null
+    }
+
+    if (/\.(mp4|webm|ogg|m4v)$/i.test(url.pathname)) {
+      return { type: 'file', url: url.href }
     }
 
     return null
-
   } catch {
     return null
   }
 }
 
-// --------------------------------------------------
-// CONTENIDO DE CADA BLOQUE
-// --------------------------------------------------
+// ==================================================
+// ALINEACIÓN
+// ==================================================
+
+const allowedAlignments = ['left', 'center', 'right', 'justify']
+
+function normalizeAlignment(value, fallback) {
+  const alignment = clean(value).toLowerCase()
+
+  return allowedAlignments.includes(alignment)
+    ? alignment
+    : fallback
+}
+
+function titleAlignment(block) {
+  return normalizeAlignment(
+    block.data?.alignments?.title,
+    normalizeAlignment(block.data?.style?.textAlign, 'center')
+  )
+}
+
+function bodyAlignment(block) {
+  return normalizeAlignment(
+    block.data?.alignments?.body,
+    normalizeAlignment(block.data?.style?.textAlign, 'justify')
+  )
+}
+
+// ==================================================
+// IMÁGENES
+// ==================================================
+
+function hasBlockImage(block) {
+  return fieldEnabled(block, 'url') && text(block?.data?.url)
+}
+
+function imagePosition(block) {
+  if (block.type === 'image') return 'top'
+
+  const position = block?.data?.position
+
+  return ['top', 'bottom', 'left', 'right'].includes(position)
+    ? position
+    : 'left'
+}
+
+function imageAlignment(block) {
+  const alignment = block?.data?.imageAlignment
+
+  return ['left', 'center', 'right'].includes(alignment)
+    ? alignment
+    : 'center'
+}
+
+function isHorizontal(block) {
+  return block.type === 'text_image' &&
+    ['left', 'right'].includes(imagePosition(block))
+}
+
+function imageWidth(block) {
+  return clampNumber(
+    block.data?.imageWidth,
+    10,
+    isHorizontal(block) ? 80 : 100,
+    block.type === 'image' ? 100 : 50
+  )
+}
+
+function imageGap(block) {
+  return clampNumber(block.data?.imageGap, 0, 100, isHorizontal(block) ? 38 : 22)
+}
+
+function imageLayoutStyle(block) {
+  const width = imageWidth(block)
+  const gap = imageGap(block)
+
+  return {
+    '--image-ratio': String(width),
+    '--text-ratio': String(100 - width),
+    '--image-width': `${width}%`,
+    '--image-gap': `${gap}px`,
+    '--mobile-image-gap': `${Math.min(gap, 30)}px`,
+    '--image-fit': block.data?.imageFit === 'cover' ? 'cover' : 'contain'
+  }
+}
+
+// ==================================================
+// VISIBILIDAD DE BLOQUES
+// ==================================================
 
 function hasContent(block) {
   if (!block?.data) return false
 
-  const data = block.data
-
   switch (block.type) {
-
     case 'text':
-      return (
+      return Boolean(
         field(block, 'heading') ||
         field(block, 'subtitle') ||
-        paragraphs(field(block, 'body')).length > 0 ||
-        validLinks(data.links).length > 0
+        field(block, 'body')
       )
 
     case 'image':
-      return (
-        text(data.url) ||
-        validLinks(data.links).length > 0
-      )
+      return hasBlockImage(block)
 
     case 'gallery':
-      return (
-        galleryImages(data.images).length > 0 ||
-        validLinks(data.links).length > 0
-      )
+      return fieldEnabled(block, 'images') &&
+        galleryImages(block.data.images).length > 0
 
     case 'video':
-      return (
-        Boolean(videoSource(data.url)) ||
-        validLinks(data.links).length > 0
+      return Boolean(
+        field(block, 'heading') ||
+        field(block, 'caption') ||
+        (fieldEnabled(block, 'url') && videoSource(block.data.url))
       )
 
     case 'text_image':
-      return (
-        text(data.url) ||
+      return Boolean(
+        hasBlockImage(block) ||
         field(block, 'heading') ||
-        paragraphs(field(block, 'body')).length > 0 ||
-        validLinks(data.links).length > 0
+        field(block, 'body')
       )
 
     case 'quote':
-      return (
-        field(block, 'text') ||
-        validLinks(data.links).length > 0
-      )
+      return Boolean(field(block, 'text') || field(block, 'author'))
 
-    case 'links':
-      return validLinks(data.links).length > 0
+    case 'link':
+      return Boolean(
+        field(block, 'heading') &&
+        field(block, 'description') &&
+        safeLink(field(block, 'url'))
+      )
 
     default:
       return false
   }
 }
-
-// --------------------------------------------------
-// BLOQUES VISIBLES
-// --------------------------------------------------
 
 const visibleBlocks = computed(() => {
   const blocks = props.modelValue?.blocks
@@ -600,24 +570,22 @@ const visibleBlocks = computed(() => {
     'video',
     'text_image',
     'quote',
-    'links'
+    'link'
   ]
 
-  return blocks.filter(block => {
-    return (
-      block &&
-      block.id &&
-      allowedTypes.includes(block.type) &&
-      block.data &&
-      typeof block.data === 'object' &&
-      hasContent(block)
-    )
-  })
+  return blocks.filter(block =>
+    block &&
+    block.id &&
+    allowedTypes.includes(block.type) &&
+    block.data &&
+    typeof block.data === 'object' &&
+    hasContent(block)
+  )
 })
 
-// --------------------------------------------------
-// PERSONALIZACIÓN VISUAL
-// --------------------------------------------------
+// ==================================================
+// ESTILOS GENERALES
+// ==================================================
 
 const widths = {
   full: '100%',
@@ -642,9 +610,7 @@ const backgrounds = {
 }
 
 function blockStyle(block) {
-  const style = block.data.style || {}
-
-  const alignment = style.alignment || 'center'
+  const style = safeObject(block.data.style)
 
   const hasBackground =
     style.background &&
@@ -652,33 +618,15 @@ function blockStyle(block) {
 
   return {
     maxWidth: widths[style.width] || '100%',
-
-    marginLeft:
-      alignment === 'left' ? '0' : 'auto',
-
-    marginRight:
-      alignment === 'right' ? '0' : 'auto',
-
-    marginTop:
-      spacing[style.spacingTop] || '48px',
-
-    marginBottom:
-      spacing[style.spacingBottom] || '48px',
-
-    background:
-      backgrounds[style.background] || 'transparent',
-
-    textAlign: [
-      'left',
-      'center',
-      'right'
-    ].includes(style.textAlign)
-      ? style.textAlign
-      : 'left',
-
+    marginLeft: 'auto',
+    marginRight: 'auto',
+    marginTop: spacing[style.spacingTop] || '48px',
+    marginBottom: spacing[style.spacingBottom] || '48px',
+    background: backgrounds[style.background] || 'transparent',
     padding: hasBackground ? '28px' : '0',
-
-    borderRadius: hasBackground ? '9px' : '0'
+    borderRadius: hasBackground ? '9px' : '0',
+    '--title-align': titleAlignment(block),
+    '--body-align': bodyAlignment(block)
   }
 }
 </script>
@@ -688,6 +636,7 @@ function blockStyle(block) {
   display: flex;
   flex-direction: column;
   width: 100%;
+  min-width: 0;
 }
 
 .content-block {
@@ -697,7 +646,36 @@ function blockStyle(block) {
   overflow: hidden;
 }
 
+/* ALINEACIÓN */
+
+.content-block .aligned-title {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  text-align: var(--title-align, center) !important;
+  text-align-last: auto !important;
+  overflow-wrap: anywhere;
+}
+
+.content-block .aligned-body {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  text-align: var(--body-align, justify) !important;
+  text-align-last: auto !important;
+  text-justify: inter-word;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 /* TEXTO */
+
+.text-content {
+  width: 100%;
+  min-width: 0;
+}
 
 .text-content h2,
 .text-image-heading {
@@ -721,7 +699,6 @@ function blockStyle(block) {
   color: #a4a5aa;
   font-size: 15px;
   line-height: 1.9;
-  white-space: pre-line;
 }
 
 .text-content p:last-child,
@@ -731,25 +708,58 @@ function blockStyle(block) {
 
 /* IMAGEN */
 
+.single-image-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+
 .image-layout {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  width: var(--image-width, 100%);
+  max-width: 100%;
+  min-width: 0;
   margin: 0;
 }
 
-.image-layout img {
+.image-align-left {
+  align-self: flex-start;
+}
+
+.image-align-center {
+  align-self: center;
+}
+
+.image-align-right {
+  align-self: flex-end;
+}
+
+.image-layout img,
+.text-image-media img {
   display: block;
   width: 100%;
-  max-height: 900px;
-  object-fit: contain;
+  max-width: 100%;
+  height: auto;
+  object-fit: var(--image-fit, contain);
   border-radius: 8px;
 }
 
-/* GALERÍAS */
+figcaption {
+  margin-top: 11px;
+  color: #85868b;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+/* GALERÍA */
 
 .gallery {
   display: grid;
+  width: 100%;
+  min-width: 0;
   gap: 16px;
 }
 
@@ -779,16 +789,12 @@ function blockStyle(block) {
   grid-template-columns: 1fr;
 }
 
-/* PIES DE IMAGEN */
-
-figcaption {
-  margin-top: 11px;
-  color: #85868b;
-  font-size: 11px;
-  line-height: 1.7;
-}
-
 /* VIDEO */
+
+.video-block {
+  width: 100%;
+  min-width: 0;
+}
 
 .video-title {
   margin: 0 0 20px;
@@ -817,10 +823,10 @@ figcaption {
 }
 
 .video-caption {
-  margin-top: 15px !important;
-  color: #929397 !important;
-  font-size: 13px !important;
-  line-height: 1.8 !important;
+  margin-top: 15px;
+  color: #929397;
+  font-size: 13px;
+  line-height: 1.8;
 }
 
 /* TEXTO + IMAGEN */
@@ -829,6 +835,7 @@ figcaption {
   display: flex;
   flex-direction: column;
   width: 100%;
+  min-width: 0;
 }
 
 .text-image-heading {
@@ -838,56 +845,91 @@ figcaption {
 
 .text-image-body {
   display: flex;
-  align-items: stretch;
-  gap: 28px;
+  align-items: center;
+  gap: var(--image-gap, 22px);
   width: 100%;
   min-width: 0;
 }
 
-/* ARRIBA Y ABAJO */
-
-.position-top .text-image-body,
-.position-bottom .text-image-body {
-  flex-direction: column;
-  gap: 22px;
+.text-image-media {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
 }
 
-/* IZQUIERDA Y DERECHA */
+.text-image-content {
+  min-width: 0;
+  max-width: 100%;
+}
 
-.position-left .text-image-body,
-.position-right .text-image-body {
+.position-top .text-image-body {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.position-top .text-image-media,
+.position-bottom .text-image-media {
+  width: var(--image-width, 50%);
+  max-width: 100%;
+  flex: none;
+}
+
+.position-top .text-image-content,
+.position-bottom .text-image-content {
+  width: 100%;
+}
+
+.position-bottom .text-image-body {
+  flex-direction: column-reverse;
+  align-items: stretch;
+}
+
+.position-top.image-align-left .text-image-media,
+.position-bottom.image-align-left .text-image-media {
+  align-self: flex-start;
+}
+
+.position-top.image-align-center .text-image-media,
+.position-bottom.image-align-center .text-image-media {
+  align-self: center;
+}
+
+.position-top.image-align-right .text-image-media,
+.position-bottom.image-align-right .text-image-media {
+  align-self: flex-end;
+}
+
+.position-left .text-image-body {
   flex-direction: row;
-  align-items: center;
-  gap: 38px;
 }
 
 .position-right .text-image-body {
   flex-direction: row-reverse;
 }
 
-.text-image-media {
-  flex: 1;
+.position-left .text-image-media,
+.position-right .text-image-media {
+  flex: var(--image-ratio, 50) 1 0%;
   min-width: 0;
-  margin: 0;
 }
 
-.text-image-media img {
-  display: block;
+.position-left .text-image-content,
+.position-right .text-image-content {
+  flex: var(--text-ratio, 50) 1 0%;
+  min-width: 0;
+}
+
+.without-image .text-image-content {
   width: 100%;
-  height: auto;
-  max-height: 850px;
-  object-fit: contain;
-  border-radius: 8px;
+  flex: 1 1 100%;
 }
 
-.text-image-content {
-  flex: 1;
-  min-width: 0;
-}
-
-/* CITAS */
+/* CITA */
 
 .quote-block {
+  width: 100%;
+  box-sizing: border-box;
   margin: 0;
   padding: 25px 30px;
   border-left: 3px solid #35c6d8;
@@ -901,7 +943,7 @@ figcaption {
 
 .quote-block p {
   margin-top: 18px;
-  color: #eee;
+  color: #eeeeee;
   font-size: clamp(20px, 3vw, 32px);
   line-height: 1.55;
 }
@@ -914,30 +956,68 @@ figcaption {
   font-style: normal;
 }
 
-/* ENLACES */
+/* BLOQUE DE ENLACE */
 
-.block-links {
+.external-link-block {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 22px;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: clamp(22px, 4vw, 38px);
+  border: 1px solid #303d45;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #1b2025, #15171b);
 }
 
-.block-links a {
+.external-link-eyebrow {
+  margin-bottom: 16px;
+  color: #35c6d8;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.external-link-title {
+  margin: 0 0 13px;
+  color: #f1f2f3;
+  font-size: clamp(23px, 3vw, 32px);
+  line-height: 1.3;
+}
+
+.external-link-description {
+  margin: 0;
+  color: #a4a5aa;
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+.external-link-button {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 17px;
+  justify-content: space-between;
+  align-self: flex-start;
+  gap: 25px;
+  max-width: 100%;
+  margin-top: 25px;
+  padding: 14px 19px;
   border: 1px solid #35c6d8;
-  border-radius: 5px;
-  color: #35c6d8;
+  border-radius: 6px;
+  background: #35c6d8;
+  color: #11191b;
   font-size: 12px;
+  font-weight: 700;
   text-decoration: none;
   transition: .2s;
 }
 
-.block-links a:hover {
-  background: #203b40;
+.external-link-button:hover {
+  background: #83e5ed;
+  border-color: #83e5ed;
+  transform: translateY(-2px);
+}
+
+.external-link-button span {
+  font-size: 16px;
 }
 
 /* FONDOS */
@@ -977,21 +1057,35 @@ figcaption {
   .position-right .text-image-body {
     flex-direction: column;
     align-items: stretch;
-    gap: 20px;
+    gap: var(--mobile-image-gap, 20px);
   }
 
-  .text-image-media {
+  .position-left .text-image-media,
+  .position-right .text-image-media,
+  .position-left .text-image-content,
+  .position-right .text-image-content {
+    flex: none;
     width: 100%;
+  }
+
+  .position-top .text-image-media,
+  .position-bottom .text-image-media {
+    width: var(--image-width, 50%);
+    max-width: 100%;
   }
 
   .gallery-three {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .background-dark,
-  .background-soft,
-  .background-accent {
-    padding: 20px;
+  .content-block.background-dark,
+  .content-block.background-soft,
+  .content-block.background-accent {
+    padding: 20px !important;
+  }
+
+  .external-link-block {
+    padding: 22px;
   }
 }
 
@@ -1004,6 +1098,11 @@ figcaption {
 
   .quote-block {
     padding: 20px;
+  }
+
+  .external-link-button {
+    width: 100%;
+    box-sizing: border-box;
   }
 }
 </style>

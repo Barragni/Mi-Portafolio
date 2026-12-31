@@ -34,7 +34,6 @@
       <section class="section language-section">
         <div class="section-heading">
           <span class="section-number">01</span>
-
           <div>
             <h2>Idiomas del proyecto</h2>
             <p>
@@ -60,7 +59,6 @@
           >
             <span>EN</span>
             English · Translation
-
             <small>
               {{ translationProgress.completed }}/{{ translationProgress.total }}
             </small>
@@ -80,16 +78,13 @@
         </div>
       </section>
 
-      <!-- ==========================================
-           ESPAÑOL
-      =========================================== -->
+      <!-- ESPAÑOL -->
       <template v-if="activeTab === 'es'">
 
         <!-- INFORMACIÓN GENERAL -->
         <section class="section">
           <div class="section-heading">
             <span class="section-number">02</span>
-
             <div>
               <h2>Información general</h2>
               <p>Los datos principales de tu proyecto.</p>
@@ -161,7 +156,6 @@
         <section class="section">
           <div class="section-heading">
             <span class="section-number">03</span>
-
             <div>
               <h2>Información profesional</h2>
               <p>Tu participación y las herramientas utilizadas.</p>
@@ -175,13 +169,11 @@
 
           <div class="field">
             <label for="tools">Herramientas y tecnologías</label>
-
             <input
               id="tools"
               v-model="toolsInput"
               placeholder="Vue, Figma, Photoshop, Python..."
             />
-
             <small>
               Separa cada herramienta mediante una coma.
             </small>
@@ -192,7 +184,6 @@
         <section class="section">
           <div class="section-heading">
             <span class="section-number">04</span>
-
             <div>
               <h2>Contenido multimedia</h2>
               <p>Administra las imágenes y videos del proyecto.</p>
@@ -226,7 +217,6 @@
 
             <div v-if="coverPreview" class="new-cover">
               <span>Nueva portada seleccionada</span>
-
               <img :src="coverPreview" alt="Nueva portada" />
 
               <button
@@ -316,7 +306,6 @@
         <section class="section builder-section">
           <div class="section-heading">
             <span class="section-number">05</span>
-
             <div>
               <h2>Presentación narrativa</h2>
               <p>
@@ -333,15 +322,12 @@
 
       </template>
 
-      <!-- ==========================================
-           INGLÉS
-      =========================================== -->
+      <!-- INGLÉS -->
       <template v-else>
 
         <section class="section">
           <div class="section-heading">
             <span class="section-number">02</span>
-
             <div>
               <h2>General information</h2>
               <p>Translate the main project information.</p>
@@ -350,24 +336,22 @@
 
           <div class="field">
             <label>Project title</label>
-
             <input
               v-model="translations.en.title"
               placeholder="Project title in English"
             />
-
-            <small>{{ fieldStatus(form.title, translations.en.title) }}</small>
+            <small>
+              {{ fieldStatus(form.title, translations.en.title) }}
+            </small>
           </div>
 
           <div class="field">
             <label>Short description</label>
-
             <textarea
               v-model="translations.en.short_description"
               rows="3"
               placeholder="Write the short description in English..."
             ></textarea>
-
             <small>
               {{ fieldStatus(form.short_description, translations.en.short_description) }}
             </small>
@@ -375,13 +359,11 @@
 
           <div class="field">
             <label>Full description</label>
-
             <textarea
               v-model="translations.en.description"
               rows="7"
               placeholder="Write the full project description in English..."
             ></textarea>
-
             <small>
               {{ fieldStatus(form.description, translations.en.description) }}
             </small>
@@ -391,7 +373,6 @@
         <section class="section">
           <div class="section-heading">
             <span class="section-number">03</span>
-
             <div>
               <h2>Professional information</h2>
               <p>Translate your contribution to the project.</p>
@@ -400,12 +381,10 @@
 
           <div class="field">
             <label>My role in the project</label>
-
             <input
               v-model="translations.en.role"
               placeholder="Example: Software Developer"
             />
-
             <small>
               {{ fieldStatus(form.role, translations.en.role) }}
             </small>
@@ -413,7 +392,6 @@
 
           <div class="shared-information">
             <strong>Shared information</strong>
-
             <p>
               Project year, tools, images, videos, and external
               links are shared between both languages.
@@ -431,7 +409,6 @@
         <section class="section">
           <div class="section-heading">
             <span class="section-number">04</span>
-
             <div>
               <h2>Content block translations</h2>
               <p>
@@ -455,7 +432,6 @@
                   <span>
                     BLOCK {{ String(index + 1).padStart(2, '0') }}
                   </span>
-
                   <h3>
                     {{ blockLabels[block.type] || block.type }}
                   </h3>
@@ -529,7 +505,6 @@
 
                   <div class="field">
                     <label>Image {{ imageIndex + 1 }} · Caption</label>
-
                     <input
                       :value="getImageTranslation(block, image, 'caption')"
                       placeholder="Image caption in English"
@@ -544,7 +519,6 @@
 
                   <div class="field">
                     <label>Alternative text</label>
-
                     <input
                       :value="getImageTranslation(block, image, 'alt')"
                       placeholder="Describe the image in English"
@@ -559,36 +533,9 @@
                 </div>
               </div>
 
-              <!-- ENLACES -->
-              <div
-                v-if="block.data.links?.length"
-                class="nested-translations"
-              >
-                <h4>Link labels</h4>
-
-                <div
-                  v-for="link in block.data.links"
-                  :key="link.id"
-                  class="field"
-                >
-                  <label>{{ link.label || 'Unnamed link' }}</label>
-
-                  <input
-                    :value="getLinkTranslation(block, link)"
-                    placeholder="English link label"
-                    @input="setLinkTranslation(
-                      block,
-                      link,
-                      $event.target.value
-                    )"
-                  />
-                </div>
-              </div>
-
               <p
                 v-if="!getBlockFields(block).length &&
-                  !block.data.images?.length &&
-                  !block.data.links?.length"
+                  !block.data.images?.length"
                 class="shared-information"
               >
                 This block only contains shared media or layout.
@@ -606,7 +553,6 @@
         <section class="section">
           <div class="section-heading">
             <span class="section-number">05</span>
-
             <div>
               <h2>Translation progress</h2>
               <p>Review the English content.</p>
@@ -622,7 +568,6 @@
 
           <div class="progress-labels">
             <strong>{{ translationProgress.percentage }}% completed</strong>
-
             <span>
               {{ translationProgress.completed }}
               / {{ translationProgress.total }} fields
@@ -640,7 +585,6 @@
       <section class="section preview-section">
         <div class="section-heading">
           <span class="section-number">06</span>
-
           <div>
             <h2>Vista previa del proyecto</h2>
             <p>
@@ -664,7 +608,6 @@
       <section class="section">
         <div class="section-heading">
           <span class="section-number">07</span>
-
           <div>
             <h2>Publicación</h2>
             <p>Controla la visibilidad de tu trabajo.</p>
@@ -673,7 +616,6 @@
 
         <label class="check">
           <input type="checkbox" v-model="form.featured" />
-
           <span>
             <strong>Destacar este proyecto</strong>
             <small>
@@ -684,7 +626,6 @@
 
         <label class="check">
           <input type="checkbox" v-model="form.is_published" />
-
           <span>
             <strong>Proyecto publicado</strong>
             <small>
@@ -731,7 +672,6 @@
 
     <div v-else class="message error">
       {{ loadError }}
-
       <button
         class="back-button"
         @click="router.push('/admin/projects')"
@@ -852,7 +792,8 @@ const blockLabels = {
   video: 'Video',
   text_image: 'Texto + imagen',
   quote: 'Cita',
-  links: 'Enlaces'
+  links: 'Enlaces',
+  link: 'Enlace externo'
 }
 
 // --------------------------------------------------
@@ -1131,7 +1072,29 @@ function getBlockFields(block) {
       }
     ],
 
-    links: []
+    // NUEVO BLOQUE DE ENLACE:
+    // Título, descripción y URL independientes por idioma.
+    link: [
+      {
+        key: 'heading',
+        label: 'Link title',
+        kind: 'input',
+        placeholder: 'Enter the link title in English'
+      },
+      {
+        key: 'description',
+        label: 'Link description',
+        kind: 'textarea',
+        rows: 4,
+        placeholder: 'Describe the linked resource in English...'
+      },
+      {
+        key: 'url',
+        label: 'English destination URL',
+        kind: 'input',
+        placeholder: 'https://...'
+      }
+    ]
   }
 
   return definitions[block.type] || []
@@ -1186,24 +1149,6 @@ function setImageTranslation(block, image, key, value) {
   entry.images[image.id][key] = value
 }
 
-function getLinkTranslation(block, link) {
-  return cleanText(
-    translations.en.blocks?.[block.id]?.links?.[link.id]?.label
-  )
-}
-
-function setLinkTranslation(block, link, value) {
-  if (!link.id) return
-
-  const entry = ensureBlockTranslation(block)
-
-  if (!entry.links[link.id]) {
-    entry.links[link.id] = {}
-  }
-
-  entry.links[link.id].label = value
-}
-
 // --------------------------------------------------
 // PROGRESO
 // --------------------------------------------------
@@ -1250,16 +1195,6 @@ const translationProgress = computed(() => {
         }
       }
     }
-
-    for (const link of block.data.links || []) {
-      if (!cleanText(link.label)) continue
-
-      total++
-
-      if (getLinkTranslation(block, link)) {
-        completed++
-      }
-    }
   }
 
   return {
@@ -1293,22 +1228,13 @@ function isBlockTranslated(block) {
     )
   })
 
-  const links = (block.data.links || []).filter(link => {
-    return cleanText(link.label)
-  })
-
-  const translatedLinks = links.filter(link => {
-    return getLinkTranslation(block, link)
-  })
-
-  const total = fields.length + images.length + links.length
+  const total = fields.length + images.length
 
   if (!total) return true
 
   return (
     translatedFields.length +
-    translatedImages.length +
-    translatedLinks.length
+    translatedImages.length
   ) === total
 }
 
