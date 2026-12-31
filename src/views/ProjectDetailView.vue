@@ -4,27 +4,31 @@
 
     <!-- NAVEGACIÓN -->
     <nav class="detail-nav">
-      <RouterLink to="/" class="brand">
+      <RouterLink :to="{ name: homeRoute }" class="brand">
         <span class="brand-mark">J.</span>
         <span>PORTFOLIO</span>
       </RouterLink>
 
-      <RouterLink to="/#proyectos" class="back-link">
-        ← Volver a proyectos
-      </RouterLink>
+      <div class="nav-actions">
+        <LanguageSwitcher />
+
+        <RouterLink :to="{ name: homeRoute, hash: '#proyectos' }" class="back-link">
+          ← {{ t('projectDetail.back') }}
+        </RouterLink>
+      </div>
     </nav>
 
     <!-- ESTADOS -->
     <div v-if="loading" class="state-message">
-      Cargando proyecto...
+      {{ t('common.loading') }}
     </div>
 
     <div v-else-if="error" class="state-message">
-      <h2>Proyecto no disponible</h2>
+      <h2>{{ t('projectDetail.unavailable') }}</h2>
       <p>{{ error }}</p>
 
-      <RouterLink to="/" class="back-button">
-        Volver al portafolio
+      <RouterLink :to="{ name: homeRoute }" class="back-button">
+        {{ locale === 'en' ? 'Back to portfolio' : 'Volver al portafolio' }}
       </RouterLink>
     </div>
 
@@ -37,22 +41,22 @@
         :class="{ 'hero-no-cover': !project.cover_image_url }"
       >
         <div class="hero-content">
-          <h1>{{ project.title }}</h1>
+          <h1>{{ translated.title }}</h1>
 
-          <p v-if="displayDescription">
-            {{ displayDescription }}
+          <p v-if="translated.short_description">
+            {{ translated.short_description }}
           </p>
 
           <div
-            v-if="project.project_year || project.role"
+            v-if="project.project_year || translated.role"
             class="project-meta"
           >
             <span v-if="project.project_year">
               {{ project.project_year }}
             </span>
 
-            <span v-if="project.role">
-              {{ project.role }}
+            <span v-if="translated.role">
+              {{ translated.role }}
             </span>
           </div>
         </div>
@@ -63,49 +67,45 @@
         >
           <img
             :src="project.cover_image_url"
-            :alt="project.title"
+            :alt="translated.title"
           />
         </div>
       </header>
 
       <!-- INFORMACIÓN GENERAL -->
-      <section
-        v-if="hasOverview"
-        class="project-content"
-      >
-        <div v-if="displayLongDescription" class="description-section">
-          <span class="eyebrow">SOBRE EL PROYECTO</span>
+      <section v-if="hasOverview" class="project-content">
+
+        <div
+          v-if="translated.description"
+          class="description-section"
+        >
+          <span class="eyebrow">
+            {{ t('projectDetail.about') }}
+          </span>
 
           <h2>
-            Una mirada al proceso<span>.</span>
+            {{ t('projectDetail.process') }}<span>.</span>
           </h2>
 
           <p class="description">
-            {{ displayLongDescription }}
+            {{ translated.description }}
           </p>
         </div>
 
-        <aside
-          v-if="
-            project.role ||
-            project.project_year ||
-            project.tools.length ||
-            project.project_url
-          "
-          class="project-information"
-        >
-          <div v-if="project.role" class="info-item">
-            <span>MI PARTICIPACIÓN</span>
-            <strong>{{ project.role }}</strong>
+        <aside v-if="hasInformation" class="project-information">
+
+          <div v-if="translated.role" class="info-item">
+            <span>{{ t('projectDetail.role') }}</span>
+            <strong>{{ translated.role }}</strong>
           </div>
 
           <div v-if="project.project_year" class="info-item">
-            <span>AÑO</span>
+            <span>{{ t('projectDetail.year') }}</span>
             <strong>{{ project.project_year }}</strong>
           </div>
 
           <div v-if="project.tools.length" class="info-item">
-            <span>HERRAMIENTAS</span>
+            <span>{{ t('projectDetail.tools') }}</span>
 
             <div class="tools">
               <span
@@ -124,8 +124,9 @@
             rel="noopener noreferrer"
             class="external-link"
           >
-            Ver proyecto externo ↗
+            {{ t('projectDetail.external') }} ↗
           </a>
+
         </aside>
       </section>
 
@@ -136,6 +137,8 @@
       >
         <ProjectContentRenderer
           :model-value="project.content_blocks"
+          :locale="locale"
+          :translations="project.translations"
         />
       </section>
 
@@ -145,10 +148,12 @@
         class="gallery-section"
       >
         <div class="section-heading">
-          <span class="eyebrow">GALERÍA</span>
+          <span class="eyebrow">
+            {{ t('projectDetail.gallery') }}
+          </span>
 
           <h2>
-            Detalles del proyecto<span>.</span>
+            {{ t('projectDetail.galleryTitle') }}<span>.</span>
           </h2>
         </div>
 
@@ -157,7 +162,7 @@
             v-for="(image, index) in project.gallery_urls"
             :key="image"
             :src="image"
-            :alt="`${project.title} - imagen ${index + 1}`"
+            :alt="`${translated.title} - ${index + 1}`"
             loading="lazy"
           />
         </div>
@@ -169,14 +174,14 @@
         class="video-section"
       >
         <h2>
-          En movimiento<span>.</span>
+          {{ t('projectDetail.video') }}<span>.</span>
         </h2>
 
         <div class="video-container">
           <iframe
             v-if="legacyVideo.type === 'embed'"
             :src="legacyVideo.url"
-            title="Video del proyecto"
+            :title="translated.title"
             allowfullscreen
           ></iframe>
 
@@ -190,12 +195,14 @@
         </div>
       </section>
 
-      <!-- FINAL DEL PROYECTO -->
+      <!-- FINAL -->
       <section class="detail-contact">
-        <span class="eyebrow">FIN DEL PROYECTO</span>
+        <span class="eyebrow">
+          {{ t('projectDetail.ending') }}
+        </span>
 
         <h2>
-          Gracias por explorar mi trabajo.
+          {{ t('projectDetail.thanks') }}
         </h2>
 
         <button
@@ -203,7 +210,7 @@
           class="back-button explore-button"
           @click="exploreMoreProjects"
         >
-          ← Explorar más proyectos
+          ← {{ t('projectDetail.exploreMore') }}
         </button>
       </section>
 
@@ -211,10 +218,10 @@
 
     <!-- FOOTER -->
     <footer class="footer">
-      <span>J. PORTFOLIO © 2026</span>
+      <span>J. PORTFOLIO © {{ currentYear }}</span>
 
       <span>
-        DISEÑADO Y DESARROLLADO CON CURIOSIDAD.
+        {{ t('common.footer') }}
       </span>
     </footer>
 
@@ -235,16 +242,27 @@ import {
   useRouter
 } from 'vue-router'
 
+import { useI18n } from 'vue-i18n'
+
 import { supabase } from '../lib/supabase'
 
 import ProjectContentRenderer from '../components/project-builder/ProjectContentRenderer.vue'
+import LanguageSwitcher from '../components/LanguageSwitcher.vue'
 
 // --------------------------------------------------
-// CONFIGURACIÓN
+// IDIOMA Y NAVEGACIÓN
 // --------------------------------------------------
 
 const route = useRoute()
 const router = useRouter()
+
+const { t, locale } = useI18n()
+
+const homeRoute = computed(() => {
+  return locale.value === 'en' ? 'home-en' : 'home-es'
+})
+
+const currentYear = new Date().getFullYear()
 
 // --------------------------------------------------
 // ESTADOS
@@ -255,19 +273,46 @@ const loading = ref(true)
 const error = ref('')
 
 // --------------------------------------------------
-// INFORMACIÓN DEL PROYECTO
+// TRADUCCIÓN DEL PROYECTO
 // --------------------------------------------------
 
-const displayDescription = computed(() => {
-  return (
-    cleanText(project.value?.short_description) ||
-    cleanText(project.value?.description)
-  )
+const translated = computed(() => {
+  const current = project.value
+
+  if (!current) {
+    return {
+      title: '',
+      short_description: '',
+      description: '',
+      role: ''
+    }
+  }
+
+  const translation =
+    current.translations?.[locale.value] || {}
+
+  return {
+    title: cleanText(translation.title) ||
+      cleanText(current.title),
+
+    short_description:
+      cleanText(translation.short_description) ||
+      cleanText(translation.description) ||
+      cleanText(current.short_description),
+
+    description:
+      cleanText(translation.description) ||
+      cleanText(current.description),
+
+    role:
+      cleanText(translation.role) ||
+      cleanText(current.role)
+  }
 })
 
-const displayLongDescription = computed(() => {
-  return cleanText(project.value?.description)
-})
+// --------------------------------------------------
+// VISIBILIDAD
+// --------------------------------------------------
 
 const hasContentBlocks = computed(() => {
   return (
@@ -276,13 +321,19 @@ const hasContentBlocks = computed(() => {
   )
 })
 
-const hasOverview = computed(() => {
+const hasInformation = computed(() => {
   return Boolean(
-    displayLongDescription.value ||
-    project.value?.role ||
+    translated.value.role ||
     project.value?.project_year ||
     project.value?.tools?.length ||
     project.value?.project_url
+  )
+})
+
+const hasOverview = computed(() => {
+  return Boolean(
+    translated.value.description ||
+    hasInformation.value
   )
 })
 
@@ -328,12 +379,8 @@ function videoSource(value) {
   try {
     const url = new URL(safe)
 
-    if (
-      ['youtu.be', 'www.youtu.be'].includes(url.hostname)
-    ) {
-      const id = url.pathname
-        .split('/')
-        .filter(Boolean)[0]
+    if (['youtu.be', 'www.youtu.be'].includes(url.hostname)) {
+      const id = url.pathname.split('/').filter(Boolean)[0]
 
       return id
         ? {
@@ -343,9 +390,7 @@ function videoSource(value) {
         : null
     }
 
-    if (
-      ['youtube.com', 'www.youtube.com'].includes(url.hostname)
-    ) {
+    if (['youtube.com', 'www.youtube.com'].includes(url.hostname)) {
       const id = url.searchParams.get('v')
 
       if (id) {
@@ -356,19 +401,19 @@ function videoSource(value) {
       }
 
       if (url.pathname.startsWith('/embed/')) {
-        return {
-          type: 'embed',
-          url: safe
-        }
+        const id = url.pathname.split('/').filter(Boolean)[1]
+
+        return id
+          ? {
+              type: 'embed',
+              url: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`
+            }
+          : null
       }
     }
 
-    if (
-      ['vimeo.com', 'www.vimeo.com'].includes(url.hostname)
-    ) {
-      const id = url.pathname
-        .split('/')
-        .filter(Boolean)[0]
+    if (['vimeo.com', 'www.vimeo.com'].includes(url.hostname)) {
+      const id = url.pathname.split('/').filter(Boolean)[0]
 
       return /^\d+$/.test(id)
         ? {
@@ -415,8 +460,9 @@ async function loadProject() {
     if (queryError) throw queryError
 
     if (!data) {
-      error.value =
-        'Este proyecto no existe o no está publicado.'
+      error.value = locale.value === 'en'
+        ? 'This project does not exist or has not been published.'
+        : 'Este proyecto no existe o no está publicado.'
 
       return
     }
@@ -432,6 +478,12 @@ async function loadProject() {
         ? data.tools.map(cleanText).filter(Boolean)
         : [],
 
+      translations:
+        data.translations &&
+        typeof data.translations === 'object'
+          ? data.translations
+          : {},
+
       content_blocks:
         data.content_blocks &&
         typeof data.content_blocks === 'object' &&
@@ -446,7 +498,9 @@ async function loadProject() {
   } catch (err) {
     console.error('Error cargando proyecto:', err)
 
-    error.value = 'No fue posible cargar el proyecto.'
+    error.value = locale.value === 'en'
+      ? 'Unable to load this project.'
+      : 'No fue posible cargar el proyecto.'
 
   } finally {
     loading.value = false
@@ -454,42 +508,30 @@ async function loadProject() {
 }
 
 // --------------------------------------------------
-// VOLVER A INICIO DESDE ARRIBA
+// VOLVER A PROYECTOS
 // --------------------------------------------------
 
 async function exploreMoreProjects() {
-  try {
-    // Navegar a la página principal sin hash.
-    await router.push({
-      path: '/',
-      hash: ''
-    })
+  await router.push({
+    name: homeRoute.value,
+    hash: '#proyectos'
+  })
 
-    // Esperar a que Vue actualice la página.
-    await nextTick()
+  await nextTick()
 
-    // Reiniciar el desplazamiento.
+  window.scrollTo({
+    top: 0,
+    left: 0,
+    behavior: 'instant'
+  })
+
+  requestAnimationFrame(() => {
     window.scrollTo({
       top: 0,
       left: 0,
       behavior: 'instant'
     })
-
-    // Segunda comprobación tras el siguiente frame.
-    requestAnimationFrame(() => {
-      window.scrollTo({
-        top: 0,
-        left: 0,
-        behavior: 'instant'
-      })
-    })
-
-  } catch (err) {
-    console.error('Error volviendo al inicio:', err)
-
-    // Alternativa segura.
-    window.location.assign('/')
-  }
+  })
 }
 
 // --------------------------------------------------
@@ -520,6 +562,7 @@ watch(
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 15px;
   border-bottom: 1px solid #292a2e;
 }
 
@@ -543,6 +586,12 @@ watch(
   color: #11191b;
   border-radius: 7px;
   font-size: 19px;
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
 }
 
 .back-link {
@@ -569,11 +618,16 @@ watch(
   grid-template-columns: 1fr;
 }
 
+.hero-content {
+  min-width: 0;
+}
+
 .hero-content h1 {
   margin: 0 0 23px;
   font-size: clamp(38px, 5vw, 65px);
   line-height: 1.1;
   letter-spacing: -2px;
+  overflow-wrap: anywhere;
 }
 
 .hero-content > p {
@@ -737,7 +791,7 @@ watch(
   border: 0;
 }
 
-/* FINAL DEL PROYECTO */
+/* FINAL */
 
 .detail-contact {
   padding: 110px 20px;
@@ -767,10 +821,6 @@ watch(
 .back-button:hover {
   background: #83e5ed;
   transform: translateY(-2px);
-}
-
-.explore-button {
-  margin-top: 0;
 }
 
 /* ESTADOS */
@@ -841,7 +891,12 @@ watch(
 
 @media (max-width: 450px) {
   .detail-nav {
-    padding: 0 5%;
+    padding: 12px 5%;
+    flex-wrap: wrap;
+  }
+
+  .nav-actions {
+    gap: 10px;
   }
 
   .hero-content h1 {

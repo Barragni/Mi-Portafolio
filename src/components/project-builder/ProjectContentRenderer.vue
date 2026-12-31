@@ -1,192 +1,234 @@
 
 <template>
-  <article v-if="visibleBlocks.length" class="content-renderer">
+  <article
+    v-if="visibleBlocks.length"
+    class="content-renderer"
+  >
     <section
       v-for="block in visibleBlocks"
       :key="block.id"
       class="content-block"
-      :class="`block-${block.type}`"
+      :class="[
+        `block-${block.type}`,
+        `background-${block.data.style?.background || 'transparent'}`
+      ]"
+      :style="blockStyle(block)"
     >
-      <!-- ENLACES SUPERIORES -->
-      <div
-        v-if="block.data.linkPosition === 'top' && validLinks(block.data.links).length"
-        class="block-links block-links-top"
-      >
-        <a
-          v-for="link in validLinks(block.data.links)"
-          :key="link.id"
-          :href="safeLink(link.url)"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {{ link.label }} <span>↗</span>
-        </a>
-      </div>
 
-      <!-- TEXTO -->
+      <!-- =====================================
+           TEXTO
+      ====================================== -->
       <template v-if="block.type === 'text'">
-        <h2 v-if="enabled(block, 'heading') && text(block.data.heading)">
-          {{ block.data.heading }}
-        </h2>
 
-        <h3 v-if="enabled(block, 'subtitle') && text(block.data.subtitle)">
-          {{ block.data.subtitle }}
-        </h3>
+        <div class="text-content">
 
-        <p
-          v-for="(paragraph, index) in (enabled(block, 'body') ? paragraphs(block.data.body) : [])"
-          :key="index"
-        >
-          {{ paragraph }}
-        </p>
+          <h2 v-if="field(block, 'heading')">
+            {{ field(block, 'heading') }}
+          </h2>
+
+          <h3 v-if="field(block, 'subtitle')">
+            {{ field(block, 'subtitle') }}
+          </h3>
+
+          <p
+            v-for="(paragraph, index) in paragraphs(
+              field(block, 'body')
+            )"
+            :key="index"
+          >
+            {{ paragraph }}
+          </p>
+
+        </div>
       </template>
 
-      <!-- IMAGEN -->
+      <!-- =====================================
+           IMAGEN INDIVIDUAL
+      ====================================== -->
       <template v-else-if="block.type === 'image'">
-        <figure v-if="enabled(block, 'url') && text(block.data.url)" class="image-layout">
+
+        <figure
+          v-if="text(block.data.url)"
+          class="image-layout"
+        >
           <img
             :src="block.data.url"
-            :alt="block.data.alt || block.data.caption || ''"
+            :alt="field(block, 'alt') || field(block, 'caption')"
             loading="lazy"
           />
 
-          <figcaption v-if="enabled(block, 'caption') && text(block.data.caption)">
-            {{ block.data.caption }}
+          <figcaption v-if="field(block, 'caption')">
+            {{ field(block, 'caption') }}
           </figcaption>
         </figure>
+
       </template>
 
-      <!-- GALERÍA -->
+      <!-- =====================================
+           GALERÍA
+      ====================================== -->
       <template v-else-if="block.type === 'gallery'">
-        <div class="gallery" :class="`gallery-${block.data.layout || 'grid'}`">
+
+        <div
+          v-if="galleryImages(block.data.images).length"
+          class="gallery"
+          :class="`gallery-${block.data.layout || 'grid'}`"
+        >
+
           <figure
-            v-for="image in (enabled(block, 'images') ? galleryImages(block.data.images) : [])"
+            v-for="image in galleryImages(block.data.images)"
             :key="image.id || image.url"
           >
             <img
               :src="image.url"
-              :alt="image.alt || image.caption || ''"
+              :alt="galleryField(block, image, 'alt') ||
+                galleryField(block, image, 'caption')"
               loading="lazy"
             />
 
-            <figcaption v-if="text(image.caption)">
-              {{ image.caption }}
+            <figcaption
+              v-if="galleryField(block, image, 'caption')"
+            >
+              {{ galleryField(block, image, 'caption') }}
             </figcaption>
           </figure>
+
         </div>
       </template>
 
-      <!-- VIDEO -->
+      <!-- =====================================
+           VIDEO
+      ====================================== -->
       <template v-else-if="block.type === 'video'">
-        <h2 v-if="enabled(block, 'heading') && text(block.data.heading)" class="video-title">
-          {{ block.data.heading }}
-        </h2>
 
-        <div class="video-wrapper">
-          <iframe
-            v-if="enabled(block, 'url') && videoSource(block.data.url)?.type === 'embed'"
-            :src="videoSource(block.data.url).url"
-            :title="block.data.heading || 'Video del proyecto'"
-            loading="lazy"
-            allowfullscreen
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-          ></iframe>
+        <div class="video-block">
 
-          <video
-            v-else-if="enabled(block, 'url') && videoSource(block.data.url)"
-            :src="block.data.url"
-            controls
-            playsinline
-            preload="metadata"
-          ></video>
+          <h2
+            v-if="field(block, 'heading')"
+            class="video-title"
+          >
+            {{ field(block, 'heading') }}
+          </h2>
+
+          <div
+            v-if="videoSource(block.data.url)"
+            class="video-wrapper"
+          >
+
+            <iframe
+              v-if="videoSource(block.data.url).type === 'embed'"
+              :src="videoSource(block.data.url).url"
+              :title="field(block, 'heading') || 'Project video'"
+              loading="lazy"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowfullscreen
+            ></iframe>
+
+            <video
+              v-else
+              :src="block.data.url"
+              controls
+              playsinline
+              preload="metadata"
+            ></video>
+
+          </div>
+
+          <p
+            v-if="field(block, 'caption')"
+            class="video-caption"
+          >
+            {{ field(block, 'caption') }}
+          </p>
+
         </div>
-
-        <p v-if="enabled(block, 'caption') && text(block.data.caption)" class="video-caption">
-          {{ block.data.caption }}
-        </p>
       </template>
 
-      <!-- TEXTO + IMAGEN -->
+      <!-- =====================================
+           TEXTO + IMAGEN
+      ====================================== -->
       <template v-else-if="block.type === 'text_image'">
+
         <div
           class="text-image-layout"
           :class="`position-${block.data.position || 'left'}`"
-          :style="textImageStyle(block)"
         >
+
+          <!-- TÍTULO SIEMPRE ARRIBA -->
           <h2
-            v-if="enabled(block, 'heading') && text(block.data.heading)"
+            v-if="field(block, 'heading')"
             class="text-image-heading"
           >
-            {{ block.data.heading }}
+            {{ field(block, 'heading') }}
           </h2>
 
+          <!-- IMAGEN Y TEXTO -->
           <div class="text-image-body">
+
+            <!-- IMAGEN -->
             <figure
-              v-if="enabled(block, 'url') && text(block.data.url)"
+              v-if="text(block.data.url)"
               class="text-image-media"
             >
               <img
                 :src="block.data.url"
-                :alt="block.data.alt || block.data.caption || ''"
-                :style="{ objectFit: block.data.imageFit === 'cover' ? 'cover' : 'contain' }"
+                :alt="field(block, 'caption')"
                 loading="lazy"
               />
 
-              <figcaption v-if="enabled(block, 'caption') && text(block.data.caption)">
-                {{ block.data.caption }}
+              <figcaption v-if="field(block, 'caption')">
+                {{ field(block, 'caption') }}
               </figcaption>
             </figure>
 
+            <!-- TEXTO -->
             <div
-              v-if="enabled(block, 'body') && paragraphs(block.data.body).length"
+              v-if="paragraphs(field(block, 'body')).length"
               class="text-image-content"
             >
               <p
-                v-for="(paragraph, index) in paragraphs(block.data.body)"
+                v-for="(paragraph, index) in paragraphs(
+                  field(block, 'body')
+                )"
                 :key="index"
               >
                 {{ paragraph }}
               </p>
             </div>
+
           </div>
+
         </div>
       </template>
 
-      <!-- CITA -->
+      <!-- =====================================
+           CITA
+      ====================================== -->
       <template v-else-if="block.type === 'quote'">
+
         <blockquote class="quote-block">
+
           <span class="quote-mark">“</span>
 
-          <p v-if="enabled(block, 'text') && text(block.data.text)">
-            {{ block.data.text }}
+          <p v-if="field(block, 'text')">
+            {{ field(block, 'text') }}
           </p>
 
-          <cite v-if="enabled(block, 'author') && text(block.data.author)">
-            {{ block.data.author }}
+          <cite v-if="field(block, 'author')">
+            {{ field(block, 'author') }}
           </cite>
+
         </blockquote>
       </template>
 
-      <!-- CAMPOS PERSONALIZADOS -->
+      <!-- =====================================
+           ENLACES
+      ====================================== -->
       <div
-        v-if="hasCustomFields(block)"
-        class="custom-fields-rendered"
-      >
-        <div
-          v-for="field in block.data.customFields.filter(item => text(item.label) && text(item.value))"
-          :key="field.id"
-          class="custom-field-rendered"
-        >
-          <h3>{{ field.label }}</h3>
-          <p>{{ field.value }}</p>
-        </div>
-      </div>
-
-      <!-- ENLACES INFERIORES -->
-      <div
-        v-if="block.data.linkPosition !== 'top' && validLinks(block.data.links).length"
+        v-if="validLinks(block.data.links).length"
         class="block-links"
       >
+
         <a
           v-for="link in validLinks(block.data.links)"
           :key="link.id"
@@ -194,15 +236,22 @@
           target="_blank"
           rel="noopener noreferrer"
         >
-          {{ link.label }} <span>↗</span>
+          {{ linkField(block, link) }}
+          <span>↗</span>
         </a>
+
       </div>
+
     </section>
   </article>
 </template>
 
 <script setup>
 import { computed } from 'vue'
+
+// --------------------------------------------------
+// PROPIEDADES
+// --------------------------------------------------
 
 const props = defineProps({
   modelValue: {
@@ -211,36 +260,136 @@ const props = defineProps({
       version: 1,
       blocks: []
     })
+  },
+
+  locale: {
+    type: String,
+    default: 'es'
+  },
+
+  translations: {
+    type: Object,
+    default: () => ({})
   }
 })
 
-function enabled(block, key) {
-  return block?.data?.enabledFields?.[key] !== false
-}
-
-function textImageStyle(block) {
-  const width = ['40', '50', '60'].includes(String(block.data.imageWidth))
-    ? `${block.data.imageWidth}%`
-    : '50%'
-
-  return { '--media-width': width }
-}
+// --------------------------------------------------
+// UTILIDADES
+// --------------------------------------------------
 
 function text(value) {
-  return typeof value === 'string' && value.trim().length > 0
+  return (
+    typeof value === 'string' &&
+    value.trim().length > 0
+  )
+}
+
+function clean(value) {
+  return String(value ?? '').trim()
 }
 
 function paragraphs(value) {
   return String(value ?? '')
-    .split(/\n+/)
+    .split(/\n{2,}/)
     .map(item => item.trim())
     .filter(Boolean)
 }
 
-function galleryImages(images) {
-  if (!Array.isArray(images)) return []
-  return images.filter(image => image && text(image.url))
+// --------------------------------------------------
+// OBTENER TRADUCCIONES
+// --------------------------------------------------
+
+const isEnglish = computed(() => {
+  return props.locale === 'en'
+})
+
+const englishTranslations = computed(() => {
+  return props.translations?.en || {}
+})
+
+const translatedBlocks = computed(() => {
+  return englishTranslations.value.blocks || {}
+})
+
+/*
+  Busca la traducción por el ID del bloque.
+
+  Ejemplo:
+  translations.en.blocks["block-001"].heading
+*/
+
+function blockTranslation(block) {
+  if (!block?.id || !isEnglish.value) {
+    return {}
+  }
+
+  return translatedBlocks.value[block.id] || {}
 }
+
+/*
+  Prioridad:
+  1. Traducción inglesa guardada.
+  2. Texto original en español.
+
+  Nunca se muestra un campo vacío si existe
+  su versión original.
+*/
+
+function field(block, key) {
+  const translation = blockTranslation(block)
+
+  const translatedValue = translation[key]
+
+  if (text(translatedValue)) {
+    return clean(translatedValue)
+  }
+
+  return clean(block?.data?.[key])
+}
+
+// --------------------------------------------------
+// TRADUCCIONES DE GALERÍAS
+// --------------------------------------------------
+
+function galleryField(block, image, key) {
+  const translation = blockTranslation(block)
+
+  const imageTranslations =
+    translation.images || {}
+
+  const translatedImage =
+    imageTranslations[image.id] || {}
+
+  if (text(translatedImage[key])) {
+    return clean(translatedImage[key])
+  }
+
+  return clean(image[key])
+}
+
+// --------------------------------------------------
+// TRADUCCIONES DE ENLACES
+// --------------------------------------------------
+
+function linkField(block, link) {
+  const translation = blockTranslation(block)
+
+  const linkTranslations =
+    translation.links || {}
+
+  const translatedLink =
+    linkTranslations[link.id] || {}
+
+  if (text(translatedLink.label)) {
+    return clean(translatedLink.label)
+  }
+
+  return clean(link.label)
+}
+
+// --------------------------------------------------
+// VALIDACIÓN DE ENLACES
+// --------------------------------------------------
 
 function safeLink(value) {
   if (!text(value)) return null
@@ -248,9 +397,12 @@ function safeLink(value) {
   try {
     const url = new URL(value)
 
-    return ['http:', 'https:'].includes(url.protocol)
-      ? url.href
-      : null
+    if (!['http:', 'https:'].includes(url.protocol)) {
+      return null
+    }
+
+    return url.href
+
   } catch {
     return null
   }
@@ -259,10 +411,30 @@ function safeLink(value) {
 function validLinks(links) {
   if (!Array.isArray(links)) return []
 
-  return links.filter(link =>
-    text(link?.label) && safeLink(link?.url)
-  )
+  return links.filter(link => {
+    return (
+      link &&
+      text(link.label) &&
+      safeLink(link.url)
+    )
+  })
 }
+
+// --------------------------------------------------
+// GALERÍAS
+// --------------------------------------------------
+
+function galleryImages(images) {
+  if (!Array.isArray(images)) return []
+
+  return images.filter(image => {
+    return image && text(image.url)
+  })
+}
+
+// --------------------------------------------------
+// VIDEOS
+// --------------------------------------------------
 
 function videoSource(value) {
   if (!text(value)) return null
@@ -270,10 +442,18 @@ function videoSource(value) {
   try {
     const url = new URL(value)
 
-    if (!['http:', 'https:'].includes(url.protocol)) return null
+    if (!['http:', 'https:'].includes(url.protocol)) {
+      return null
+    }
 
-    if (['youtu.be', 'www.youtu.be'].includes(url.hostname)) {
-      const id = url.pathname.split('/').filter(Boolean)[0]
+    // YOUTUBE SHORT URL
+    if (
+      url.hostname === 'youtu.be' ||
+      url.hostname === 'www.youtu.be'
+    ) {
+      const id = url.pathname
+        .split('/')
+        .filter(Boolean)[0]
 
       return id
         ? {
@@ -283,7 +463,11 @@ function videoSource(value) {
         : null
     }
 
-    if (['youtube.com', 'www.youtube.com'].includes(url.hostname)) {
+    // YOUTUBE
+    if (
+      url.hostname === 'youtube.com' ||
+      url.hostname === 'www.youtube.com'
+    ) {
       const id = url.searchParams.get('v')
 
       if (id) {
@@ -294,7 +478,9 @@ function videoSource(value) {
       }
 
       if (url.pathname.startsWith('/embed/')) {
-        const embedId = url.pathname.split('/').filter(Boolean)[1]
+        const embedId = url.pathname
+          .split('/')
+          .filter(Boolean)[1]
 
         return embedId
           ? {
@@ -307,8 +493,14 @@ function videoSource(value) {
       return null
     }
 
-    if (['vimeo.com', 'www.vimeo.com'].includes(url.hostname)) {
-      const id = url.pathname.split('/').filter(Boolean)[0]
+    // VIMEO
+    if (
+      url.hostname === 'vimeo.com' ||
+      url.hostname === 'www.vimeo.com'
+    ) {
+      const id = url.pathname
+        .split('/')
+        .filter(Boolean)[0]
 
       return /^\d+$/.test(id)
         ? {
@@ -318,52 +510,71 @@ function videoSource(value) {
         : null
     }
 
+    // ARCHIVOS
     if (/\.(mp4|webm|ogg)$/i.test(url.pathname)) {
-      return { type: 'file', url: value }
+      return {
+        type: 'file',
+        url: value
+      }
     }
 
     return null
+
   } catch {
     return null
   }
 }
 
-function hasCustomFields(block) {
-  return Array.isArray(block?.data?.customFields) &&
-    block.data.customFields.some(field =>
-      text(field?.label) && text(field?.value)
-    )
-}
+// --------------------------------------------------
+// CONTENIDO DE CADA BLOQUE
+// --------------------------------------------------
 
 function hasContent(block) {
+  if (!block?.data) return false
+
   const data = block.data
 
   switch (block.type) {
+
     case 'text':
       return (
-        (enabled(block, 'heading') && text(data.heading)) ||
-        (enabled(block, 'subtitle') && text(data.subtitle)) ||
-        (enabled(block, 'body') && paragraphs(data.body).length > 0)
+        field(block, 'heading') ||
+        field(block, 'subtitle') ||
+        paragraphs(field(block, 'body')).length > 0 ||
+        validLinks(data.links).length > 0
       )
 
     case 'image':
-      return enabled(block, 'url') && text(data.url)
+      return (
+        text(data.url) ||
+        validLinks(data.links).length > 0
+      )
 
     case 'gallery':
-      return enabled(block, 'images') && galleryImages(data.images).length > 0
+      return (
+        galleryImages(data.images).length > 0 ||
+        validLinks(data.links).length > 0
+      )
 
     case 'video':
-      return enabled(block, 'url') && Boolean(videoSource(data.url))
+      return (
+        Boolean(videoSource(data.url)) ||
+        validLinks(data.links).length > 0
+      )
 
     case 'text_image':
       return (
-        (enabled(block, 'url') && text(data.url)) ||
-        (enabled(block, 'heading') && text(data.heading)) ||
-        (enabled(block, 'body') && paragraphs(data.body).length > 0)
+        text(data.url) ||
+        field(block, 'heading') ||
+        paragraphs(field(block, 'body')).length > 0 ||
+        validLinks(data.links).length > 0
       )
 
     case 'quote':
-      return enabled(block, 'text') && text(data.text)
+      return (
+        field(block, 'text') ||
+        validLinks(data.links).length > 0
+      )
 
     case 'links':
       return validLinks(data.links).length > 0
@@ -373,11 +584,16 @@ function hasContent(block) {
   }
 }
 
+// --------------------------------------------------
+// BLOQUES VISIBLES
+// --------------------------------------------------
+
 const visibleBlocks = computed(() => {
   const blocks = props.modelValue?.blocks
+
   if (!Array.isArray(blocks)) return []
 
-  const allowed = [
+  const allowedTypes = [
     'text',
     'image',
     'gallery',
@@ -387,18 +603,84 @@ const visibleBlocks = computed(() => {
     'links'
   ]
 
-  return blocks.filter(block =>
-    block &&
-    block.id &&
-    allowed.includes(block.type) &&
-    block.data &&
-    (
-      hasContent(block) ||
-      validLinks(block.data.links).length > 0 ||
-      hasCustomFields(block)
+  return blocks.filter(block => {
+    return (
+      block &&
+      block.id &&
+      allowedTypes.includes(block.type) &&
+      block.data &&
+      typeof block.data === 'object' &&
+      hasContent(block)
     )
-  )
+  })
 })
+
+// --------------------------------------------------
+// PERSONALIZACIÓN VISUAL
+// --------------------------------------------------
+
+const widths = {
+  full: '100%',
+  wide: '1100px',
+  normal: '850px',
+  narrow: '650px'
+}
+
+const spacing = {
+  none: '0px',
+  small: '20px',
+  normal: '48px',
+  large: '85px',
+  extra: '110px'
+}
+
+const backgrounds = {
+  transparent: 'transparent',
+  dark: '#18191c',
+  soft: '#202125',
+  accent: '#203b40'
+}
+
+function blockStyle(block) {
+  const style = block.data.style || {}
+
+  const alignment = style.alignment || 'center'
+
+  const hasBackground =
+    style.background &&
+    style.background !== 'transparent'
+
+  return {
+    maxWidth: widths[style.width] || '100%',
+
+    marginLeft:
+      alignment === 'left' ? '0' : 'auto',
+
+    marginRight:
+      alignment === 'right' ? '0' : 'auto',
+
+    marginTop:
+      spacing[style.spacingTop] || '48px',
+
+    marginBottom:
+      spacing[style.spacingBottom] || '48px',
+
+    background:
+      backgrounds[style.background] || 'transparent',
+
+    textAlign: [
+      'left',
+      'center',
+      'right'
+    ].includes(style.textAlign)
+      ? style.textAlign
+      : 'left',
+
+    padding: hasBackground ? '28px' : '0',
+
+    borderRadius: hasBackground ? '9px' : '0'
+  }
+}
 </script>
 
 <style scoped>
@@ -406,60 +688,43 @@ const visibleBlocks = computed(() => {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 100%;
 }
 
 .content-block {
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  box-sizing: border-box;
-  margin: 48px 0;
+  overflow: hidden;
 }
 
-/* TITULOS CENTRADOS */
+/* TEXTO */
 
-.block-text h2,
-.text-image-heading,
-.video-title {
-  display: block;
-  width: 100%;
-  max-width: 900px;
-  margin: 0 auto 28px;
-  color: #f5f6f7;
-  font-size: clamp(28px, 3.3vw, 40px);
-  font-weight: 750;
+.text-content h2,
+.text-image-heading {
+  margin: 0 0 22px;
+  color: #f1f2f3;
+  font-size: clamp(25px, 4vw, 42px);
   line-height: 1.2;
-  letter-spacing: -1.25px;
-  text-align: center;
+  letter-spacing: -1px;
 }
 
-/* SUBTITULOS CENTRADOS */
-
-.block-text h3 {
-  width: 100%;
-  margin: 0 auto 20px;
+.text-content h3 {
+  margin: 0 0 18px;
   color: #35c6d8;
   font-size: 18px;
   font-weight: 500;
-  text-align: center;
 }
 
-/* TEXTO JUSTIFICADO */
-
-.block-text p,
-.text-image-content p,
-.custom-field-rendered p {
+.text-content p,
+.text-image-content p {
   margin: 0 0 17px;
-  color: #b8bbc2;
-  font-size: clamp(15px, 1.15vw, 17px);
-  line-height: 1.85;
-  text-align: justify;
-  text-justify: inter-word;
+  color: #a4a5aa;
+  font-size: 15px;
+  line-height: 1.9;
   white-space: pre-line;
-  overflow-wrap: anywhere;
 }
 
-.block-text p:last-child,
+.text-content p:last-child,
 .text-image-content p:last-child {
   margin-bottom: 0;
 }
@@ -478,11 +743,10 @@ const visibleBlocks = computed(() => {
   width: 100%;
   max-height: 900px;
   object-fit: contain;
-  object-position: center;
   border-radius: 8px;
 }
 
-/* GALERIA */
+/* GALERÍAS */
 
 .gallery {
   display: grid;
@@ -515,86 +779,6 @@ const visibleBlocks = computed(() => {
   grid-template-columns: 1fr;
 }
 
-/* TEXTO + IMAGEN */
-
-.text-image-layout {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-}
-
-.text-image-heading {
-  margin-bottom: 28px;
-}
-
-.text-image-body {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 38px;
-  width: 100%;
-  min-width: 0;
-}
-
-/* IMAGEN ARRIBA */
-
-.position-top .text-image-body {
-  flex-direction: column;
-  align-items: center;
-  gap: 22px;
-}
-
-/* IMAGEN ABAJO */
-
-.position-bottom .text-image-body {
-  flex-direction: column-reverse;
-  align-items: center;
-  gap: 22px;
-}
-
-/* IMAGEN IZQUIERDA */
-
-.position-left .text-image-body {
-  flex-direction: row;
-}
-
-/* IMAGEN DERECHA */
-
-.position-right .text-image-body {
-  flex-direction: row-reverse;
-}
-
-.text-image-media {
-  flex: 0 1 var(--media-width, 50%);
-  min-width: 0;
-  max-width: 100%;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-self: center;
-}
-
-.text-image-media img {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: min(72vh, 760px);
-  object-fit: contain;
-  object-position: center;
-  border-radius: 8px;
-}
-
-.text-image-content {
-  flex: 1 1 0;
-  min-width: 0;
-  align-self: center;
-}
-
-.text-image-content p {
-  text-align: justify;
-}
-
 /* PIES DE IMAGEN */
 
 figcaption {
@@ -602,10 +786,16 @@ figcaption {
   color: #85868b;
   font-size: 11px;
   line-height: 1.7;
-  text-align: center;
 }
 
 /* VIDEO */
+
+.video-title {
+  margin: 0 0 20px;
+  color: #f1f2f3;
+  font-size: clamp(23px, 3.5vw, 36px);
+  line-height: 1.3;
+}
 
 .video-wrapper {
   position: relative;
@@ -631,7 +821,68 @@ figcaption {
   color: #929397 !important;
   font-size: 13px !important;
   line-height: 1.8 !important;
-  text-align: justify;
+}
+
+/* TEXTO + IMAGEN */
+
+.text-image-layout {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.text-image-heading {
+  width: 100%;
+  margin-bottom: 22px;
+}
+
+.text-image-body {
+  display: flex;
+  align-items: stretch;
+  gap: 28px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* ARRIBA Y ABAJO */
+
+.position-top .text-image-body,
+.position-bottom .text-image-body {
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* IZQUIERDA Y DERECHA */
+
+.position-left .text-image-body,
+.position-right .text-image-body {
+  flex-direction: row;
+  align-items: center;
+  gap: 38px;
+}
+
+.position-right .text-image-body {
+  flex-direction: row-reverse;
+}
+
+.text-image-media {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.text-image-media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 850px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.text-image-content {
+  flex: 1;
+  min-width: 0;
 }
 
 /* CITAS */
@@ -653,7 +904,6 @@ figcaption {
   color: #eee;
   font-size: clamp(20px, 3vw, 32px);
   line-height: 1.55;
-  text-align: justify;
 }
 
 .quote-block cite {
@@ -664,48 +914,13 @@ figcaption {
   font-style: normal;
 }
 
-/* CAMPOS PERSONALIZADOS */
-
-.custom-fields-rendered {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 16px;
-  margin-top: 24px;
-}
-
-.custom-field-rendered {
-  min-width: 0;
-  padding: 18px;
-  border: 1px solid #303136;
-  border-radius: 8px;
-  background: rgba(255,255,255,.025);
-}
-
-.custom-field-rendered h3 {
-  margin: 0 0 8px;
-  color: #35c6d8;
-  font-size: 12px;
-  text-align: center;
-}
-
-.custom-field-rendered p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.75;
-}
-
 /* ENLACES */
 
 .block-links {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 12px;
   margin-top: 22px;
-}
-
-.block-links-top {
-  margin: 0 0 22px;
 }
 
 .block-links a {
@@ -725,48 +940,58 @@ figcaption {
   background: #203b40;
 }
 
+/* FONDOS */
+
+.background-dark {
+  padding: 28px;
+  border-radius: 9px;
+  background: #18191c;
+}
+
+.background-soft {
+  padding: 28px;
+  border-radius: 9px;
+  background: #202125;
+}
+
+.background-accent {
+  padding: 28px;
+  border-radius: 9px;
+  background: #203b40;
+}
+
 /* RESPONSIVE */
 
 @media (max-width: 750px) {
-  .content-block {
-    margin: 34px 0;
-  }
-
-  .block-text h2,
-  .text-image-heading,
-  .video-title {
+  .text-content h2,
+  .text-image-heading {
     font-size: 27px;
-    margin-bottom: 22px;
   }
 
-  .block-text p,
+  .text-content p,
   .text-image-content p {
-    font-size: 14px;
+    font-size: 13px;
   }
 
   .position-left .text-image-body,
   .position-right .text-image-body {
     flex-direction: column;
-    align-items: center;
+    align-items: stretch;
     gap: 20px;
   }
 
   .text-image-media {
     width: 100%;
-    max-width: 100%;
-    flex-basis: auto;
-  }
-
-  .text-image-media img {
-    max-height: 65vh;
-  }
-
-  .text-image-content {
-    width: 100%;
   }
 
   .gallery-three {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .background-dark,
+  .background-soft,
+  .background-accent {
+    padding: 20px;
   }
 }
 
