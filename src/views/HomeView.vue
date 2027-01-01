@@ -25,9 +25,6 @@
 
       <div class="nav-actions">
         <LanguageSwitcher />
-        <RouterLink to="/login" class="admin-link">
-          {{ t('navigation.administration') }} ↗
-        </RouterLink>
       </div>
     </nav>
 
