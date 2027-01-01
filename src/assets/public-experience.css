@@ -1,0 +1,636 @@
+/* ==================================================
+   EXPERIENCIA PÚBLICA
+   Solo afecta a vistas marcadas por PublicExperience.
+================================================== */
+
+[data-px-public] {
+  --px-accent: #35c6d8;
+  --px-ease: cubic-bezier(.2, .65, .3, 1);
+}
+
+/* ==================================================
+   NAVEGACIÓN
+================================================== */
+
+[data-px-public] > .navbar,
+[data-px-public] > .detail-nav {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+
+  background: rgba(17, 18, 20, .94);
+
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+
+  transition:
+    box-shadow .25s ease,
+    border-color .25s ease;
+}
+
+[data-px-public][data-px-scrolled="yes"] > .navbar,
+[data-px-public][data-px-scrolled="yes"] > .detail-nav {
+  border-bottom-color: rgba(53, 198, 216, .22);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .18);
+}
+
+[data-px-public] > section[id] {
+  scroll-margin-top: 110px;
+}
+
+[data-px-public] .nav-links a {
+  position: relative;
+  padding-block: 8px;
+}
+
+[data-px-public] .nav-links a::after {
+  content: '';
+
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+
+  height: 1px;
+  background: var(--px-accent);
+
+  transform: scaleX(0);
+  transform-origin: left;
+
+  transition: transform .24s var(--px-ease);
+}
+
+[data-px-public] .nav-links a:is(
+  :hover,
+  :focus-visible
+)::after {
+  transform: scaleX(1);
+}
+
+[data-px-public] :is(
+  a,
+  button,
+  [data-px-zoom]
+):focus-visible {
+  outline: 2px solid var(--px-accent);
+  outline-offset: 5px;
+}
+
+/* ==================================================
+   AMBIENTE DE LAS PRESENTACIONES
+================================================== */
+
+[data-px-public] :is(.hero, .project-hero) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+[data-px-public] :is(.hero, .project-hero)::before {
+  content: '';
+
+  position: absolute;
+  inset: -6%;
+  z-index: -1;
+
+  pointer-events: none;
+
+  background:
+    radial-gradient(
+      ellipse at 78% 25%,
+      rgba(53, 198, 216, .09),
+      transparent 48%
+    ),
+    radial-gradient(
+      ellipse at 12% 80%,
+      rgba(53, 198, 216, .035),
+      transparent 42%
+    ),
+    radial-gradient(
+      circle,
+      rgba(53, 198, 216, .17) 1px,
+      transparent 1.5px
+    );
+
+  background-size:
+    auto,
+    auto,
+    56px 56px;
+
+  -webkit-mask-image: linear-gradient(
+    transparent,
+    #000 20%,
+    #000 75%,
+    transparent
+  );
+
+  mask-image: linear-gradient(
+    transparent,
+    #000 20%,
+    #000 75%,
+    transparent
+  );
+}
+
+[data-px-public][data-px-motion="on"] :is(
+  .hero,
+  .project-hero
+)::before {
+  animation:
+    px-ambient-drift
+    18s
+    ease-in-out
+    infinite
+    alternate;
+}
+
+@keyframes px-ambient-drift {
+  from {
+    transform: translate3d(-6px, -4px, 0);
+  }
+
+  to {
+    transform: translate3d(8px, 6px, 0);
+  }
+}
+
+/* ==================================================
+   FOTOGRAFÍA PERSONAL
+================================================== */
+
+[data-px-public] .hero-decoration {
+  isolation: isolate;
+}
+
+[data-px-public] .hero-decoration::before {
+  content: '';
+
+  position: absolute;
+  inset: -12px;
+  z-index: -1;
+
+  border: 1px solid rgba(53, 198, 216, .10);
+  border-top-color: rgba(53, 198, 216, .5);
+  border-bottom-color: rgba(53, 198, 216, .3);
+  border-radius: 50%;
+
+  pointer-events: none;
+}
+
+[data-px-public][data-px-motion="on"] .hero-decoration::before {
+  animation: px-portrait-orbit 28s linear infinite;
+}
+
+@keyframes px-portrait-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Pausar ambiente cuando no se está viendo. */
+
+[data-px-public][data-px-tab="hidden"] :is(
+  .hero,
+  .project-hero,
+  .hero-decoration
+)::before,
+[data-px-public] [data-px-ambient="off"]::before,
+[data-px-public] [data-px-ambient="off"] .hero-decoration::before {
+  animation-play-state: paused;
+}
+
+/* ==================================================
+   ILUMINACIÓN LOCAL
+================================================== */
+
+[data-px-public] :is(
+  .contact-card,
+  .external-link-block
+) {
+  position: relative;
+  isolation: isolate;
+}
+
+[data-px-public] :is(
+  .hero,
+  .project-hero,
+  .project-image,
+  .contact-card,
+  .external-link-block
+)::after {
+  content: '';
+
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+
+  border-radius: inherit;
+  pointer-events: none;
+
+  background: radial-gradient(
+    320px circle at var(--px-x, 50%) var(--px-y, 50%),
+    rgba(53, 198, 216, .075),
+    transparent 75%
+  );
+
+  opacity: 0;
+  transition: opacity .22s ease;
+}
+
+[data-px-public] :is(
+  .hero-content,
+  .hero-decoration,
+  .hero-bottom
+),
+[data-px-public] .project-hero > *,
+[data-px-public] .contact-card > *,
+[data-px-public] .external-link-block > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Conservar el posicionamiento original de este elemento. */
+
+[data-px-public] .hero-bottom {
+  position: absolute;
+}
+
+[data-px-public] .project-image > :is(
+  .featured-label,
+  .project-number,
+  .view-project
+) {
+  z-index: 2;
+}
+
+/* ==================================================
+   RESPUESTAS VISUALES
+================================================== */
+
+[data-px-public] :is(
+  .project-image,
+  .hero-cover,
+  .hero-photo
+) {
+  transition:
+    transform .3s var(--px-ease),
+    box-shadow .3s ease;
+}
+
+[data-px-public] :is(
+  .contact-card,
+  .technology-item,
+  .external-link-block
+) {
+  transition:
+    border-color .25s ease,
+    box-shadow .25s ease,
+    background .25s ease,
+    transform .25s var(--px-ease);
+}
+
+[data-px-public] .technology-item:hover {
+  box-shadow: 0 5px 18px rgba(53, 198, 216, .09);
+}
+
+[data-px-public] .project-card:focus-visible .project-image,
+[data-px-public] :is(
+  .contact-card,
+  .external-link-block
+):focus-within {
+  box-shadow:
+    0 0 0 1px rgba(53, 198, 216, .42),
+    0 12px 30px rgba(0, 0, 0, .2);
+}
+
+/* ==================================================
+   EXPERIENCIA PROFESIONAL
+================================================== */
+
+[data-px-public] .career-row {
+  position: relative;
+  transition: border-color .3s ease;
+}
+
+[data-px-public] .career-row::before {
+  content: '';
+
+  position: absolute;
+  top: 30px;
+  bottom: 30px;
+  left: -13px;
+
+  width: 2px;
+  border-radius: 2px;
+  background: var(--px-accent);
+
+  opacity: .15;
+  transition: opacity .4s ease;
+}
+
+[data-px-public] .career-row[data-px-seen]::before {
+  opacity: .65;
+}
+
+[data-px-public] .career-row:hover {
+  border-top-color: rgba(53, 198, 216, .4);
+}
+
+/* ==================================================
+   IMÁGENES AMPLIABLES
+================================================== */
+
+[data-px-public] img[data-px-zoom] {
+  cursor: zoom-in;
+}
+
+/* ==================================================
+   PROFUNDIDAD SOLO CON RATÓN
+================================================== */
+
+@media (hover: hover) and (pointer: fine) {
+  [data-px-public][data-px-motion="on"] :is(
+    .hero-decoration,
+    .hero-cover
+  ) {
+    translate: 0 var(--px-scroll-shift, 0px);
+  }
+
+  [data-px-public][data-px-motion="on"] [data-px-surface]::after {
+    opacity: var(--px-hot, 0);
+  }
+
+  [data-px-public][data-px-motion="on"] :is(
+    .project-image,
+    .hero-cover
+  ) {
+    transform:
+      perspective(1000px)
+      rotateX(var(--px-rx, 0deg))
+      rotateY(var(--px-ry, 0deg));
+  }
+
+  [data-px-public][data-px-motion="on"] .hero-photo {
+    transform:
+      perspective(1000px)
+      rotateX(var(--px-rx, 0deg))
+      rotateY(var(--px-ry, 0deg));
+  }
+
+  [data-px-public][data-px-motion="on"] .technology-item:hover {
+    transform: translateY(-3px);
+  }
+
+  [data-px-public][data-px-motion="on"] .external-link-block:hover {
+    border-color: rgba(53, 198, 216, .55);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .2);
+  }
+}
+
+/* ==================================================
+   PROGRESO DE LECTURA
+================================================== */
+
+.px-progress {
+  position: fixed;
+  inset: 0 0 auto;
+
+  height: 3px;
+  z-index: 1000;
+
+  pointer-events: none;
+}
+
+.px-progress > span {
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  background: #35c6d8;
+  transform-origin: left;
+
+  box-shadow: 0 0 10px rgba(53, 198, 216, .3);
+}
+
+/* ==================================================
+   CONTROL DE EFECTOS
+   Se inserta junto al selector de idioma.
+================================================== */
+
+.px-motion-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+
+  min-height: 34px;
+  padding: 8px 10px;
+
+  border: 1px solid #354147;
+  border-radius: 7px;
+
+  background: rgba(17, 18, 20, .93);
+  color: #b8c7ca;
+
+  font: 11px/1.3 Arial, sans-serif;
+
+  cursor: pointer;
+}
+
+.px-motion-toggle > span:first-child {
+  color: #35c6d8;
+}
+
+.px-motion-toggle:disabled {
+  cursor: default;
+}
+
+.px-motion-toggle:focus-visible,
+.px-viewer button:focus-visible {
+  outline: 2px solid #35c6d8;
+  outline-offset: 4px;
+}
+
+/* ==================================================
+   VISOR DE IMÁGENES
+================================================== */
+
+.px-viewer {
+  position: fixed;
+  inset: 0;
+
+  width: min(1200px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+
+  margin: auto;
+  padding: 0;
+
+  border: 1px solid #39474d;
+  border-radius: 14px;
+
+  background: #111214;
+  color: #f1f2f3;
+
+  font-family: Arial, sans-serif;
+  box-sizing: border-box;
+
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.px-viewer::backdrop {
+  background: rgba(0, 0, 0, .88);
+}
+
+.px-viewer-panel {
+  padding: clamp(14px, 2vw, 24px);
+}
+
+.px-viewer-header,
+.px-viewer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.px-viewer-header {
+  margin-bottom: 16px;
+  color: #aeb9bd;
+  font-size: 12px;
+}
+
+.px-viewer-footer {
+  margin-top: 16px;
+}
+
+.px-viewer button {
+  min-height: 42px;
+  padding: 10px 16px;
+
+  border: 1px solid #354147;
+  border-radius: 7px;
+
+  background: #1b262b;
+  color: #d9f5f8;
+
+  font: 13px/1.4 Arial, sans-serif;
+
+  cursor: pointer;
+}
+
+.px-viewer button:hover:not(:disabled) {
+  border-color: #35c6d8;
+}
+
+.px-viewer button:disabled {
+  opacity: .4;
+  cursor: default;
+}
+
+.px-viewer-figure {
+  margin: 0;
+}
+
+.px-viewer-figure img {
+  display: block;
+
+  width: 100%;
+
+  height: min(68vh, 820px);
+  height: min(68dvh, 820px);
+
+  object-fit: contain;
+
+  background: #0b0d0e;
+  border-radius: 6px;
+}
+
+.px-viewer-figure figcaption {
+  max-width: 900px;
+  margin: 12px auto 0;
+
+  color: #bac3c7;
+  font-size: 12px;
+  line-height: 1.7;
+
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* ==================================================
+   EFECTOS DESACTIVADOS
+================================================== */
+
+[data-px-public][data-px-motion="off"] *,
+[data-px-public][data-px-motion="off"] *::before,
+[data-px-public][data-px-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+[data-px-public][data-px-motion="off"] :is(
+  .project-image,
+  .project-image img,
+  .hero-photo,
+  .hero-cover,
+  .technology-item,
+  .contact-card,
+  .primary-button,
+  .secondary-button,
+  .external-link-button,
+  .back-button
+) {
+  transform: none !important;
+}
+
+/* ==================================================
+   PREFERENCIAS DE ACCESIBILIDAD
+================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  html:has([data-px-public]) {
+    scroll-behavior: auto !important;
+  }
+
+  [data-px-public] *,
+  [data-px-public] *::before,
+  [data-px-public] *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ==================================================
+   MÓVILES
+================================================== */
+
+@media (max-width: 700px) {
+  [data-px-public] > section[id] {
+    scroll-margin-top: 145px;
+  }
+
+  .px-motion-toggle {
+    width: 34px;
+    justify-content: center;
+    padding: 7px;
+  }
+
+  .px-motion-label {
+    display: none;
+  }
+
+  .px-viewer {
+    width: calc(100vw - 20px);
+    max-width: calc(100vw - 20px);
+  }
+
+  .px-viewer-figure img {
+    height: 58vh;
+    height: 58dvh;
+  }
+}
